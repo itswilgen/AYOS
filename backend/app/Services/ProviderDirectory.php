@@ -23,7 +23,7 @@ class ProviderDirectory
     /** Completed-job counts that earn a milestone badge. */
     private const JOB_MILESTONES = [5, 10, 25, 50, 100, 250, 500];
 
-    public function __construct(private PlatformSettings $settings) {}
+    public function __construct(private PlatformSettings $settings, private ProviderShops $shops) {}
 
     /**
      * @param  array<int, int>  $providerIds
@@ -113,18 +113,23 @@ class ProviderDirectory
         $ids = $providers->pluck('id')->all();
         $services = DB::table('provider_services as s')->join('service_categories as c', 'c.id', '=', 's.service_category_id')
             ->whereIn('s.provider_profile_id', $ids)->where('s.active', true)->where('s.is_visible', true)->orderBy('c.name')
-            ->get(['s.provider_profile_id', 'c.name', 'c.slug', 's.starting_price', 's.cover_path', 's.cover_status', 's.cover_fit', 's.cover_focus_x', 's.cover_focus_y'])
+            ->get(['s.provider_profile_id', 'c.name', 'c.slug', 's.starting_price', 's.home_service', 's.shop_visit', 's.cover_path', 's.cover_status', 's.cover_fit', 's.cover_focus_x', 's.cover_focus_y'])
             ->groupBy('provider_profile_id');
         $areas = $this->areaLabels($ids, $cityCode);
+        $shops = $this->shops->forProviders($ids);
         ['reviews' => $reviews, 'completed' => $completed] = $this->stats($ids);
 
-        return $providers->map(function (object $p) use ($services, $areas, $reviews, $completed, $categorySlug, $term): array {
+        return $providers->map(function (object $p) use ($services, $areas, $shops, $reviews, $completed, $categorySlug, $term): array {
             $own = $services->get($p->id) ?? collect();
             $matched = $this->matchedService($own, $categorySlug, $term);
             // A matched service shows its own cover or none; never another service's photo.
             $coverFrom = $matched ?? $own->first(fn (object $s): bool => $this->hasApprovedCover($s));
+            $shop = $own->contains(fn (object $s): bool => (bool) $s->shop_visit) ? $shops->get($p->id) : null;
 
-            return $this->summary($p, $own, $areas, $reviews, $completed) + [
+            return [...$this->summary($p, $own, $areas, $reviews, $completed), ...(isset($areas[$p->id]) ? [] : ['serviceAreaLabel' => $shop->city ?? ''])] + [
+                // Where each service is done, and the shop's barangay and city (never its exact address).
+                'serviceModes' => (object) $own->mapWithKeys(fn (object $s): array => [$s->name => ['home' => (bool) $s->home_service, 'shop' => (bool) $s->shop_visit]])->all(),
+                'shopArea' => $shop?->area,
                 'matchedService' => $matched?->name,
                 'cover' => $coverFrom && $this->hasApprovedCover($coverFrom) ? ['image' => Storage::disk('public')->url($coverFrom->cover_path),
                     'service' => $coverFrom->name, 'fit' => $coverFrom->cover_fit, 'focusX' => (int) $coverFrom->cover_focus_x,
@@ -208,7 +213,7 @@ class ProviderDirectory
         }
         $services = DB::table('provider_services as s')->join('service_categories as c', 'c.id', '=', 's.service_category_id')
             ->where('s.provider_profile_id', $providerId)->where('s.active', true)->where('s.is_visible', true)->orderBy('c.name')
-            ->get(['s.id', 's.service_category_id', 's.description', 's.starting_price', 's.cover_path', 's.cover_status', 's.cover_fit', 's.cover_focus_x', 's.cover_focus_y', 'c.name', 'c.slug']);
+            ->get(['s.id', 's.service_category_id', 's.description', 's.starting_price', 's.home_service', 's.shop_visit', 's.cover_path', 's.cover_status', 's.cover_fit', 's.cover_focus_x', 's.cover_focus_y', 'c.name', 'c.slug']);
         if ($services->isEmpty()) {
             return null;
         }
@@ -239,9 +244,12 @@ class ProviderDirectory
                 ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')
                 ->where('a.provider_profile_id', $providerId)->where('a.active', true)->orderBy('city.name')->get(['city.name as city', 'b.name as barangay'])
                 ->map(fn (object $area): string => $area->barangay ? $area->barangay.', '.$area->city : $area->city)->unique()->values()->all(),
+            // The shop's barangay and city only; the exact address comes with an accepted request.
+            'shopArea' => $services->contains(fn (object $s): bool => (bool) $s->shop_visit) ? $this->shops->find($providerId)?->area : null,
             'services' => $services->map(fn (object $s): array => [
                 'id' => (string) $s->id, 'category' => $s->name, 'categorySlug' => $s->slug, 'description' => $s->description,
                 'startingPrice' => $s->starting_price === null ? null : (int) $s->starting_price,
+                'homeService' => (bool) $s->home_service, 'shopVisit' => (bool) $s->shop_visit,
                 'completedJobs' => (int) ($jobsByCategory[$s->service_category_id] ?? 0),
                 'cover' => $s->cover_path && $s->cover_status === 'approved' ? ['image' => Storage::disk('public')->url($s->cover_path),
                     'fit' => $s->cover_fit, 'focusX' => (int) $s->cover_focus_x, 'focusY' => (int) $s->cover_focus_y] : null,

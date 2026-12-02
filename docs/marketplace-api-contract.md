@@ -153,3 +153,20 @@ The response shapes below are frontend expectations, not existing server routes.
   - `repeatBookings`: `{ requests, repeats, rate, previousRate, trend }` — requests sent in the last 30 days, how many were repeat bookings (`repeat_of_request_id` set by the server), the rate in %, and the rate for the 30 days before.
   - `acceptSpeed`: `{ accepted, medianMinutes, previousMedianMinutes, waiting, trend }` — the median minutes from "request sent" to "accepted" for requests accepted in the period (accepting creates the job in the same step, so `provider_jobs.created_at` is the accept time), and how many requests are still `new` now.
   - `trend` is `better`, `worse` or `same`, or `null` when either period has fewer than `minSample` requests (or acceptances). For repeat bookings higher is better; for accept speed lower is better. With no data at all, `rate` and `medianMinutes` are `null`, not 0.
+
+### Live account signals, application results and visit reminders
+
+- **`account.updated`** on `private-user.{id}` carries only `{ "kind": "notifications" | "covers" }`. `notifications`: the account has a new customer or provider notification, so an open page loads its list again. `covers`: sent to active admins with `listings.manage` when the covers waiting for review change. If Reverb is down, pages check on a timer (every minute).
+- **`GET /api/admin/pending-covers`** (`listings.manage`) → `{ "data": { "count": 2 } }`: covers waiting for review.
+- **`POST /api/admin/provider-applications/{providerId}/decision`** also puts the result in the applicant's customer bell (`href: "/provider"`), with `Note from AYOS: …` when the admin wrote one.
+- **`GET /api/provider/workspace`** has `applicationNote` (the admin's note) while the application is `rejected` or `needs_changes`. In both states `POST /api/provider/apply` sends the application again and it goes back to `pending`; in every other state with a profile it answers 409.
+- **Visit reminders** (`php artisan ayos:visit-reminders`, every 5 minutes in the `scheduler` container, Manila time): from 7 AM on the day of a scheduled visit that is still ahead, and once from 7 AM the next morning if the job is still `scheduled` or `in_progress`. `job_visit_reminders` makes each one go out once per visit time.
+
+### Home service and shop visits
+
+- Each provider service is done at the client's home (`homeService`), at the provider's shop (`shopVisit`), or both; at least one. `POST/PUT /api/provider/services` takes both as optional booleans (a new service starts as home service; fields left out keep their value). `shopVisit` needs a shop address first (422).
+- `PUT /api/provider/shop` `{ region, province, city, barangay, addressLine }` saves the one shop address (street line encrypted). The workspace returns it as `profile.shop`.
+- Public: provider summaries have `serviceModes` (`{ "Plumbing": { "home": true, "shop": true } }`) and `shopArea` (barangay and city, only while a service offers shop visits). The public profile has `homeService` / `shopVisit` per service and `shopArea`. **The exact address is never public.**
+- `POST /api/customer/requests` takes `serviceMode` (`home` by default, or `shop`). It must be an option of that service (422). `shop`: `serviceLocationId` is ignored and never stored, and the service area isn't checked. `home`: as before.
+- `GET /api/customer/requests` has `service_mode`, `shop_area`, and `shop_address` (exact, only once the provider accepted, and not after a cancellation).
+- Search finds a provider by service area for home service, and by the shop's city for shop visits. A shop-only provider needs no service area.

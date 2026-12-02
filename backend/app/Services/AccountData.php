@@ -81,7 +81,7 @@ class AccountData
             ->leftJoin('provider_jobs as j', 'j.service_request_id', '=', 'r.id')
             ->where('r.customer_id', $user->id)->orderBy('r.id')
             ->get(['r.id', 'c.name as service', 'p.display_name as provider', 'r.description', 'r.notes', 'r.preferred_at',
-                'r.status as request_status', 'j.status as job_status', 'j.scheduled_at', 'j.completed_at', 'r.created_at'])
+                'r.service_mode', 'r.status as request_status', 'j.status as job_status', 'j.scheduled_at', 'j.completed_at', 'r.created_at'])
             ->all();
     }
 
@@ -93,8 +93,9 @@ class AccountData
 
         return [
             'profile' => $profile,
+            'shop_address' => app(ProviderShops::class)->find($profileId)?->address,
             'services' => DB::table('provider_services as s')->join('service_categories as c', 'c.id', '=', 's.service_category_id')
-                ->where('s.provider_profile_id', $profileId)->orderBy('c.name')->get(['c.name as service', 's.description', 's.active'])->all(),
+                ->where('s.provider_profile_id', $profileId)->orderBy('c.name')->get(['c.name as service', 's.description', 's.active', 's.home_service', 's.shop_visit'])->all(),
             'service_areas' => DB::table('provider_service_areas as a')->join('city_municipalities as city', 'city.code', '=', 'a.city_municipality_code')
                 ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')->where('a.provider_profile_id', $profileId)
                 ->get(['city.name as city_municipality', 'b.name as barangay', 'a.active'])->all(),

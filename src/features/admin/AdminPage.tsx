@@ -47,6 +47,7 @@ import DashboardView from "./DashboardView";
 import SettingsView from "./SettingsView";
 import AnalyticsView from "./AnalyticsView";
 import SecurityView from "./SecurityView";
+import { useAccountRefresh } from "../../lib/realtime/useAccountRefresh";
 import DetailPanel from "./DetailPanel";
 import "./admin.css";
 
@@ -94,6 +95,44 @@ export default function AdminPage() {
     () => sections.filter((item) => permissions.includes(item.permission)),
     [permissions],
   );
+  const reviewsListings = permissions.includes("listings.manage");
+  const [pendingCovers, setPendingCovers] = useState(0);
+  /** The search the open list shows, which may differ from what is being typed. */
+  const loadedSearch = useRef("");
+  /** Counts loads and live refreshes, so whichever answer is older never replaces the newer list. */
+  const loads = useRef(0);
+  const refreshes = useRef(0);
+  /** The number beside "Provider listings", and the open list itself, kept fresh without the loading state. */
+  const refreshCovers = useCallback(async () => {
+    const response = await adminService.get<{ count: number }>(
+      "/admin/pending-covers",
+    );
+    setPendingCovers(response.data.count);
+  }, []);
+  useEffect(() => {
+    if (reviewsListings)
+      void Promise.resolve()
+        .then(refreshCovers)
+        .catch(() => {});
+  }, [reviewsListings, refreshCovers]);
+  useAccountRefresh(
+    "covers",
+    async () => {
+      await refreshCovers();
+      if (section.id !== "listings" || saving) return;
+      const loadsBefore = loads.current;
+      const response = await adminService.list<RecordValue>("/admin/listings", {
+        page,
+        per_page: 20,
+        q: loadedSearch.current || undefined,
+      });
+      // The admin moved to another page, search or section meanwhile.
+      if (loads.current !== loadsBefore) return;
+      refreshes.current += 1;
+      setRows(response.data);
+    },
+    reviewsListings,
+  );
   const load = useCallback(
     async (targetPage = 1, search = "") => {
       setLoading(true);
@@ -101,6 +140,9 @@ export default function AdminPage() {
       setNotice("");
       setDetail(null);
       setPage(targetPage);
+      loadedSearch.current = search;
+      loads.current += 1;
+      const refreshesBefore = refreshes.current;
       try {
         if (!permissionsLoaded.current) {
           setPermissions((await adminService.access()).permissions);
@@ -161,7 +203,7 @@ export default function AdminPage() {
             pathBySection[section.id],
             params,
           )) as AdminPageResult<RecordValue>;
-          setRows(response.data);
+          if (refreshes.current === refreshesBefore) setRows(response.data);
           setMeta({
             current_page: response.current_page,
             last_page: response.last_page,
@@ -200,6 +242,7 @@ export default function AdminPage() {
       setDetail(null);
       // After the reload: `load` clears the notice when it starts.
       await load(page, query);
+      if (reviewsListings) void refreshCovers().catch(() => {});
       setNotice(success);
     } catch (cause) {
       setError(
@@ -379,6 +422,16 @@ export default function AdminPage() {
                         dashboard.pendingApplications > 0 && (
                           <i>{dashboard.pendingApplications}</i>
                         )}
+                      {item.id === "listings" && pendingCovers > 0 && (
+                        <>
+                          <i className="is-review" aria-hidden="true">
+                            {pendingCovers}
+                          </i>
+                          <span className="sr-only">
+                            {`, ${pendingCovers} ${pendingCovers === 1 ? "cover" : "covers"} waiting for review`}
+                          </span>
+                        </>
+                      )}
                     </NavLink>
                   ))}
                 </div>

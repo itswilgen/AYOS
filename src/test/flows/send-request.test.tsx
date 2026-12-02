@@ -42,6 +42,53 @@ async function describeJob(container: HTMLElement) {
   await userEvent.click(screen.getByRole('button', { name: 'Send request' }))
 }
 
+describe('Home service or a visit to the shop', () => {
+  const serve = (modes: object, locations = [home]) => fakeServer({
+    'GET /api/providers': { body: { data: [{ ...provider, serviceModes: modes, shopArea: 'Barangay IX, City of Tanjay' }] } },
+    'GET /api/service-categories': { body: { data: categories } },
+    'GET /api/me/service-locations': { body: { data: locations } },
+    'POST /api/customer/requests': { status: 201, body: { id: 41 } },
+  })
+
+  it('sends a shop visit without the client’s address', async () => {
+    const server = serve({ Plumbing: { home: true, shop: true } })
+    const { container } = openForm()
+
+    await userEvent.click(await screen.findByRole('radio', { name: /Visit the shop/ }))
+    expect(screen.getByText('Barangay IX, City of Tanjay')).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: /Service address/ })).not.toBeInTheDocument()
+    await describeJob(container)
+
+    expect(await screen.findByRole('heading', { name: 'My requests' })).toBeInTheDocument()
+    const body = server.sent('POST', '/api/customer/requests')[0].body as Record<string, unknown>
+    expect(body.serviceMode).toBe('shop')
+    expect(body).not.toHaveProperty('serviceLocationId')
+  })
+
+  it('asks nothing when the service is done only at the shop, and needs no saved address', async () => {
+    const server = serve({ Plumbing: { home: false, shop: true } }, [])
+    const { container } = openForm()
+
+    expect(await screen.findByText(/You go to the shop for this service/)).toBeInTheDocument()
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Add an address' })).not.toBeInTheDocument()
+    await describeJob(container)
+
+    expect(await screen.findByRole('heading', { name: 'My requests' })).toBeInTheDocument()
+    expect(server.sent('POST', '/api/customer/requests')[0].body).toMatchObject({ serviceMode: 'shop' })
+  })
+
+  it('starts as home service, like before', async () => {
+    const server = serve({ Plumbing: { home: true, shop: true } })
+    const { container } = openForm()
+    expect(await screen.findByRole('radio', { name: /Home service/ })).toBeChecked()
+    await describeJob(container)
+
+    expect(await screen.findByRole('heading', { name: 'My requests' })).toBeInTheDocument()
+    expect(server.sent('POST', '/api/customer/requests')[0].body).toMatchObject({ serviceMode: 'home', serviceLocationId: '3' })
+  })
+})
+
 describe('Sending a request', () => {
   it('sends what the customer chose and opens My requests', async () => {
     const server = api()

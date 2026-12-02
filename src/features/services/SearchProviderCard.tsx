@@ -4,6 +4,7 @@ import { ArrowRight, BadgeCheck, MapPin, Star } from 'lucide-react'
 import type { ProviderSummary } from '../../types/marketplace'
 import { peso } from '../../lib/format/peso'
 import { priceFor } from './search-price'
+import ServiceModeTags from '../../components/common/ServiceModeTags'
 import SaveProviderButton from './SaveProviderButton'
 import './search-card.css'
 
@@ -27,6 +28,9 @@ function Media({ provider }: { provider: ProviderSummary }) {
 export default function SearchProviderCard({ provider }: { provider: ProviderSummary }) {
   const price = priceFor(provider)
   const profilePath = `/providers/${provider.id}`
+  // The searched service's own options; without one, every option the provider offers.
+  const all = Object.values(provider.serviceModes)
+  const modes = provider.matchedService ? provider.serviceModes[provider.matchedService] : all.length ? { home: all.some((mode) => mode.home), shop: all.some((mode) => mode.shop) } : undefined
 
   return <article className="search-provider-item has-media">
     <SaveProviderButton variant="icon" providerId={provider.id} providerName={provider.displayName} saved={provider.saved} />
@@ -39,6 +43,7 @@ export default function SearchProviderCard({ provider }: { provider: ProviderSum
         {name === provider.matchedService ? <strong className="search-card-match">{name}</strong> : name}
       </Fragment>)}</p>
       <span className="provider-location"><MapPin size={14} aria-hidden="true" /> {provider.serviceAreaLabel}</span>
+      {modes && <ServiceModeTags {...modes} shopArea={provider.shopArea} />}
       <div className="provider-meta">
         {price !== null && <span className="search-price">From <strong>{peso(price)}</strong></span>}
         {provider.rating !== null && <span><Star size={14} fill="currentColor" aria-hidden="true" /> {provider.rating.toFixed(1)} ({provider.reviewCount} reviews)</span>}

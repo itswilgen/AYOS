@@ -518,10 +518,10 @@ button {
     background var(--duration-fast) var(--ease-standard),
     transform var(--duration-fast) var(--ease-standard);
 }
-.login-shell .input-wrap.has-leading input {
+.input-wrap.has-leading input {
   padding-left: 46px;
 }
-.login-shell .input-wrap.has-trailing input {
+.input-wrap.has-trailing input {
   padding-right: 56px;
 }
 .login-shell .input-wrap input:focus {
@@ -1634,3 +1634,16 @@ button {
 .admin-access-denied h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.5rem); }
 .admin-access-denied p { max-width: 420px; margin: 0; color: #6e818c; line-height: 1.6; }
 .admin-access-denied a { margin-top: 4px; color: #1475a3; font-weight: 700; text-decoration: none; }
+
+/* Links inside notice text. */
+.linked-text {
+  color: var(--ayos-sky-deep);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.linked-text:focus-visible {
+  outline: 2px solid var(--ayos-sky);
+  outline-offset: 2px;
+}

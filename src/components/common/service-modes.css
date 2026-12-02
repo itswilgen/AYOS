@@ -1,0 +1,19 @@
+/* Where a service is done: quiet tags on search cards, profiles and My Services. */
+.service-modes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.service-modes > span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--radius-pill); color: var(--ayos-sky-deep); background: var(--ayos-sky-soft); font-size: .75rem; font-weight: 650; }
+.service-modes svg { flex: none; }
+
+/* The choice itself: checkboxes for the provider, radio buttons for the client. */
+.mode-choice { width: 100%; min-width: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; border: 0; }
+.mode-choice legend { margin-bottom: 8px; padding: 0; color: #334954; font-size: .75rem; font-weight: 750; }
+.provider-form .mode-choice label { min-height: 44px; display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid #cbdbe2; border-radius: var(--radius-md); background: var(--ayos-white); cursor: pointer; }
+.provider-form .mode-choice label:has(input:checked) { border-color: var(--ayos-sky-action); background: var(--ayos-sky-soft); }
+.provider-form .mode-choice label:has(input:disabled) { cursor: not-allowed; opacity: .65; }
+/* `fieldset` and the types outrank the provider shell's full-width, 44px text field style. */
+.provider-form fieldset.mode-choice input:is([type='checkbox'], [type='radio']) { flex: none; width: 18px; min-width: 18px; height: 18px; min-height: 18px; margin: 1px 0 0; padding: 0; accent-color: var(--ayos-sky-action); }
+.provider-form .mode-choice label > span { color: var(--ayos-ink); font-size: .84rem; font-weight: 700; }
+.provider-form .mode-choice small { display: block; margin-top: 2px; color: var(--ayos-text); font-size: .76rem; font-weight: 500; }
+.mode-choice-note { grid-column: 1 / -1; margin: 0; color: var(--ayos-text); font-size: .78rem; }
+.mode-choice-note.is-warning { color: var(--ayos-error); font-weight: 650; }
+.mode-choice-note a { color: var(--ayos-sky-deep); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 560px) { .mode-choice { grid-template-columns: minmax(0, 1fr); } }

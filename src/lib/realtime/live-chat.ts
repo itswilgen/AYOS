@@ -18,6 +18,9 @@ export type ConversationSignal = {
   messageId: string
 }
 
+/** Something else changed on this account: a new notification, or (admins) the covers waiting for review. */
+export type AccountSignal = { kind: 'notifications' | 'covers' }
+
 const key = import.meta.env.VITE_REVERB_APP_KEY as string | undefined
 const scheme = (import.meta.env.VITE_REVERB_SCHEME as string | undefined) ?? 'https'
 const port = Number(import.meta.env.VITE_REVERB_PORT ?? (scheme === 'https' ? 443 : 80))
@@ -26,6 +29,7 @@ let echo: Echo<'reverb'> | null = null
 let connected = false
 const statusListeners = new Set<() => void>()
 const signalListeners = new Set<(signal: ConversationSignal) => void>()
+const accountListeners = new Set<(signal: AccountSignal) => void>()
 
 function setConnected(next: boolean) {
   if (next === connected) return
@@ -54,9 +58,9 @@ export function connectLiveChat(userId: number) {
     }),
   })
   echo.connector.pusher.connection.bind('state_change', ({ current }: { current: string }) => setConnected(current === 'connected'))
-  echo.private(`user.${userId}`).listen('.conversation.updated', (signal: ConversationSignal) => {
-    signalListeners.forEach((listener) => listener(signal))
-  })
+  echo.private(`user.${userId}`)
+    .listen('.conversation.updated', (signal: ConversationSignal) => { signalListeners.forEach((listener) => listener(signal)) })
+    .listen('.account.updated', (signal: AccountSignal) => { accountListeners.forEach((listener) => listener(signal)) })
 }
 
 export function disconnectLiveChat() {
@@ -86,6 +90,12 @@ export function onConnectionChange(listener: () => void): () => void {
 export function onConversationSignal(listener: (signal: ConversationSignal) => void): () => void {
   signalListeners.add(listener)
   return () => { signalListeners.delete(listener) }
+}
+
+/** Every other change on the signed-in account. Returns the unsubscribe function. */
+export function onAccountSignal(listener: (signal: AccountSignal) => void): () => void {
+  accountListeners.add(listener)
+  return () => { accountListeners.delete(listener) }
 }
 
 /**

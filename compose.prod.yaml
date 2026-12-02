@@ -129,6 +129,22 @@ services:
         condition: service_started
     logging: *logging
 
+  # Runs Laravel's schedule (routes/console.php), e.g. the providers' visit reminders. Exactly one copy.
+  scheduler:
+    image: ayos-backend:prod
+    restart: unless-stopped
+    command: ["php", "artisan", "schedule:work"]
+    env_file: ${AYOS_ENV_FILE:-.env}
+    environment: *laravel-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    logging: *logging
+
   web:
     build:
       context: .

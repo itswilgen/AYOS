@@ -75,7 +75,7 @@ class AccountDeletion
             }
 
             // Addresses: drop unused ones; keep only the broad area of ones a past request points to.
-            $usedLocations = DB::table('service_requests')->where('customer_id', $user->id)->distinct()->pluck('service_location_id');
+            $usedLocations = DB::table('service_requests')->where('customer_id', $user->id)->whereNotNull('service_location_id')->distinct()->pluck('service_location_id');
             ServiceLocation::query()->where('user_id', $user->id)->whereNotIn('id', $usedLocations)->delete();
             ServiceLocation::query()->where('user_id', $user->id)->get()->each(fn (ServiceLocation $location) => $location
                 ->forceFill(['label' => 'Deleted', 'address_line' => '', 'landmark' => null, 'postal_code' => null, 'is_default' => false])->save());
@@ -105,6 +105,7 @@ class AccountDeletion
                 DB::table('provider_notifications')->where('provider_profile_id', $profile->id)->delete();
                 DB::table('provider_profiles')->where('id', $profile->id)->update([
                     'status' => 'deleted', 'display_name' => 'Deleted provider', 'bio' => '', 'photo_path' => null,
+                    'shop_address_line' => null, 'shop_city_code' => null, 'shop_barangay_code' => null,
                     'accepting_requests' => false, 'updated_at' => now(),
                 ]);
             }

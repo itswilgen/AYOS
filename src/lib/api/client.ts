@@ -147,8 +147,12 @@ export async function apiRequest<TResponse>(
  * Never link to these addresses directly: a bare link in a new tab isn't recognised as the signed-in app.
  */
 export async function apiFile(path: string): Promise<Blob> {
-  const endpoint = path.startsWith("/") ? path : `/${path}`;
-  const response = await fetch(`${apiBase}${endpoint}`, {
+  // Photos arrive as full addresses on our own API; anything else is always taken as an API path, so the
+  // session is never sent to another site.
+  const url = path.startsWith(`${apiBase}/`)
+    ? path
+    : `${apiBase}${path.startsWith("/") ? path : `/${path}`}`;
+  const response = await fetch(url, {
     credentials: "include",
     headers: { Accept: "application/json, */*" },
   });
