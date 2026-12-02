@@ -114,6 +114,29 @@ describe('Covers waiting for review (admin)', () => {
     expect(await screen.findByRole('link', { name: 'Provider listings' })).toBeInTheDocument()
   })
 
+  it('keeps the newer list when a slow first load answers after the live update', async () => {
+    const { state } = openListings(['listings.manage'])
+    await screen.findByRole('link', { name: /Provider listings/ })
+    // The page's own first load is still waiting for its answer (an empty list) when the cover arrives.
+    const answered = vi.mocked(fetch).getMockImplementation()!
+    let release = () => {}
+    const held = new Promise<void>((resolve) => { release = resolve })
+    let first = true
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const reply = await answered(input, init)
+      if (String(input).includes('/admin/listings') && first) { first = false; await held }
+      return reply
+    })
+    await userEvent.type(await screen.findByRole('textbox', { name: /Search/ }), 'jun{Enter}')
+    state.count = 1
+    state.rows = [listing]
+    await signal('covers')
+    expect(await screen.findByRole('link', { name: /1 cover waiting/ })).toBeInTheDocument()
+    await act(async () => { release(); await new Promise((resolve) => setTimeout(resolve, 50)) })
+
+    expect((await screen.findAllByText('Jun Plumbing')).length).toBeGreaterThan(0)
+  })
+
   it('never asks for the number when the admin’s role can’t review listings', async () => {
     const { server } = openListings(['dashboard.view'])
     await expect.poll(() => server.sent('GET', '/api/admin/access-check').length).toBeGreaterThan(0)

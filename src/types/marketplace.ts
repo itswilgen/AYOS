@@ -19,6 +19,9 @@ export interface ServiceCategory {
   icon: ServiceIconKey
 }
 
+/** Where a service is done: at the client's home, at the provider's shop, or both. */
+export interface ServiceModes { home: boolean; shop: boolean }
+
 export interface ProviderSummary {
   id: string
   displayName: string
@@ -33,6 +36,10 @@ export interface ProviderSummary {
   photo?: string | null
   /** Price guide: "From ₱…" per service name, only for services that have one. */
   startingPrices: Record<string, number>
+  /** Where each service is done, per service name. */
+  serviceModes: Record<string, ServiceModes>
+  /** The shop's barangay and city, while a service offers shop visits. The exact address is private. */
+  shopArea: string | null
   /** The provider's service that the search matched; null without a search or when only the name matched. */
   matchedService: string | null
   /** An approved cover: the matched service's own, or the first one when no service matched. */
@@ -118,6 +125,10 @@ export interface CustomerRequest {
   reschedule_by: 'customer' | 'provider' | null
   reschedule_at: string | null
   reschedule_reason: string | null
+  service_mode: 'home' | 'shop'
+  /** Shop visits: the shop's barangay and city, and its exact address once the provider accepted. */
+  shop_area: string | null
+  shop_address: string | null
 }
 
 export interface NotificationSummary {

@@ -352,8 +352,9 @@ class AdminController extends Controller
     {
         $query = DB::table('service_requests as r')->join('users as u', 'u.id', '=', 'r.customer_id')
             ->join('provider_profiles as p', 'p.id', '=', 'r.provider_profile_id')->join('service_categories as c', 'c.id', '=', 'r.service_category_id')
-            ->join('service_locations as l', 'l.id', '=', 'r.service_location_id')->join('city_municipalities as city', 'city.code', '=', 'l.city_municipality_code')
-            ->select('r.id', 'r.status', 'r.preferred_at', 'r.created_at', 'u.name as customer_name', 'p.display_name as provider_name', 'c.name as service', 'city.name as city');
+            ->leftJoin('service_locations as l', 'l.id', '=', 'r.service_location_id')->leftJoin('city_municipalities as city', 'city.code', '=', 'l.city_municipality_code')
+            ->select('r.id', 'r.status', 'r.preferred_at', 'r.created_at', 'u.name as customer_name', 'p.display_name as provider_name', 'c.name as service')
+            ->selectRaw("CASE WHEN r.service_mode = 'shop' THEN 'At the shop' ELSE city.name END as city");
         if (filled($request->query('status'))) {
             $query->where('r.status', $request->query('status'));
         }

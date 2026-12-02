@@ -8,6 +8,7 @@ import { fakeServer } from '../fake-server'
 import { user } from '../fixtures'
 
 const update = 'We added cover photos for services. Providers can now upload a photo of their work, and after a quick review it shows on the Home page for customers in their service area.'
+const LINK = 'https://forms.gle/abc123'
 
 function openBell() {
   const server = fakeServer({
@@ -50,6 +51,17 @@ describe('Notice cards in the bell', () => {
     expect(notice).toHaveAttribute('aria-expanded', 'false')
     // Already read: closing it does not send another request.
     expect(server.sent('POST', '/api/customer/notifications/41/read')).toHaveLength(1)
+  })
+
+  it('makes a link in an open notice clickable', async () => {
+    fakeServer({ 'GET /api/user': { body: user() }, 'GET /api/customer/notifications': { body: { data: [{ id: '50', title: 'Survey', description: `Please answer: ${LINK}`, unread: false, href: '/home', category: 'notice', createdAtLabel: '2026-11-24 09:45:00' }] } } })
+    render(<AuthProvider><MemoryRouter><AuthenticatedHeader /></MemoryRouter></AuthProvider>)
+    await userEvent.click(await screen.findByRole('button', { name: 'Notifications' }))
+    await userEvent.click(await screen.findByRole('button', { name: /Survey/ }))
+
+    const link = screen.getByRole('link', { name: LINK })
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link.closest('button')).toBeNull()
   })
 
   it('still takes a request card straight to the request', async () => {

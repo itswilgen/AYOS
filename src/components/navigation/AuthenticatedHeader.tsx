@@ -9,6 +9,7 @@ import { useAccountRefresh } from '../../lib/realtime/useAccountRefresh'
 import { notificationsService } from '../../services/home.service'
 import type { NotificationSummary } from '../../types/marketplace'
 import NotificationTabs from '../common/NotificationTabs'
+import LinkedText from '../common/LinkedText'
 import { inTab, NOTIFICATION_TABS, unreadTabs, type NotificationTab } from '../../lib/notifications/notification-tabs'
 
 export default function AuthenticatedHeader() {
@@ -91,7 +92,7 @@ export default function AuthenticatedHeader() {
             <div className="app-notice-tabs"><NotificationTabs compact active={noticeTab} onChange={setNoticeTab} unread={unreadTabs(notifications, (item) => item.unread)} /></div>
             {noticeError && <p className="app-popover-error" role="alert">{noticeError}</p>}
             {shownNotifications.length ? <ul className="app-notification-list">{shownNotifications.map((item) => <li key={item.id} className={openNotes.has(item.id) ? 'is-open' : undefined}>{item.unread && <span className="app-notification-mark" />}{item.category === 'notice'
-              ? <button type="button" className="app-notice-toggle" aria-expanded={openNotes.has(item.id)} aria-controls={`bell-note-${item.id}`} onClick={() => toggleNotice(item)}><span><strong>{item.title}</strong><p id={`bell-note-${item.id}`}>{item.description}</p><small>{item.createdAtLabel}</small></span><ChevronDown className="app-notice-chevron" size={16} aria-hidden="true" /></button>
+              ? <div className="app-notice-card"><button type="button" className="app-notice-toggle" aria-expanded={openNotes.has(item.id)} aria-controls={`bell-note-${item.id}`} onClick={() => toggleNotice(item)}><span><strong>{item.title}</strong>{!openNotes.has(item.id) && <p id={`bell-note-${item.id}`}>{item.description}</p>}<small>{item.createdAtLabel}</small></span><ChevronDown className="app-notice-chevron" size={16} aria-hidden="true" /></button>{openNotes.has(item.id) && <p className="app-notice-full" id={`bell-note-${item.id}`}><LinkedText text={item.description} /></p>}</div>
               : <button type="button" onClick={() => { setNoticeError(''); void notificationsService.markRead(item.id).then(() => { markReadHere(item.id); setNoticeOpen(false); navigate(item.href || '/my-requests') }).catch(() => { setNoticeError('We couldn’t open that update. Please try again.') }) }}><strong>{item.title}</strong><p>{item.description}</p><small>{item.createdAtLabel}</small></button>}</li>)}</ul> : <div className="app-popover-empty"><Bell size={20} aria-hidden="true" /><strong>{noticeTab === 'all' ? 'You’re all caught up' : 'Nothing here yet'}</strong><p>{NOTIFICATION_TABS.find((tab) => tab.id === noticeTab)?.empty}</p></div>}
           </section>}
         </div>

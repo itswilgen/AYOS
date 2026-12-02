@@ -28,7 +28,7 @@ class ServiceEmails
         $this->send($request->provider_user_id, new ServiceUpdate(
             'New request: '.$request->service,
             [
-                "A customer in {$request->area} needs {$request->service}.",
+                $request->service_mode === 'shop' ? "A customer wants to visit your shop for {$request->service}." : "A customer in {$request->area} needs {$request->service}.",
                 'Preferred time: '.$this->manila($request->preferred_at).'.',
                 'Open the request to see the details and accept or decline it.',
             ],
@@ -131,12 +131,12 @@ class ServiceEmails
         return DB::table('service_requests as r')
             ->join('service_categories as c', 'c.id', '=', 'r.service_category_id')
             ->join('provider_profiles as p', 'p.id', '=', 'r.provider_profile_id')
-            ->join('service_locations as l', 'l.id', '=', 'r.service_location_id')
-            ->join('city_municipalities as city', 'city.code', '=', 'l.city_municipality_code')
+            ->leftJoin('service_locations as l', 'l.id', '=', 'r.service_location_id') // a shop visit has none
+            ->leftJoin('city_municipalities as city', 'city.code', '=', 'l.city_municipality_code')
             ->leftJoin('barangays as b', 'b.code', '=', 'l.barangay_code')
             ->where('r.id', $requestId)
             ->first([
-                'r.customer_id', 'r.preferred_at', 'c.name as service', 'p.display_name as provider', 'p.user_id as provider_user_id',
+                'r.customer_id', 'r.preferred_at', 'r.service_mode', 'c.name as service', 'p.display_name as provider', 'p.user_id as provider_user_id',
                 DB::raw("COALESCE(b.name || ', ' || city.name, city.name) as area"),
             ]);
     }

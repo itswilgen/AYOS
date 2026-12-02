@@ -1,6 +1,6 @@
 import { apiRequest, backendUrl } from '../lib/api/client'
 import type { CoverLayout } from '../types/marketplace'
-import type { PortfolioItem, ProviderProfile, ProviderService, ProviderServiceArea, ProviderWorkspaceData } from '../types/provider'
+import type { PortfolioItem, ProviderProfile, ProviderService, ProviderServiceArea, ProviderShop, ProviderWorkspaceData } from '../types/provider'
 
 const json = (value: unknown) => JSON.stringify(value)
 const change = (path: string, method: string, body?: unknown) => apiRequest<ProviderWorkspaceData>(path, { method, ...(body === undefined ? {} : { body: json(body) }) })
@@ -50,7 +50,8 @@ export const providerWorkspaceService = {
   answerReschedule: (jobId: string, answer: 'accept' | 'decline' | 'withdraw') => updated(change(`/provider/jobs/${jobId}/reschedule/${answer}`, 'POST')),
   startJob: (_id: number, _name: string, jobId: string) => updated(change(`/provider/jobs/${jobId}/start`, 'POST')),
   finishJob: (_id: number, _name: string, jobId: string) => updated(change(`/provider/jobs/${jobId}/finish`, 'POST')),
-  saveService: (_id: number, _name: string, service: Pick<ProviderService, 'category' | 'description' | 'startingPrice'> & { id?: string }) => updated(change(service.id ? `/provider/services/${service.id}` : '/provider/services', service.id ? 'PUT' : 'POST', { category: service.category, description: service.description, startingPrice: service.startingPrice })),
+  saveService: (_id: number, _name: string, service: Pick<ProviderService, 'category' | 'description' | 'startingPrice' | 'homeService' | 'shopVisit'> & { id?: string }) => updated(change(service.id ? `/provider/services/${service.id}` : '/provider/services', service.id ? 'PUT' : 'POST', { category: service.category, description: service.description, startingPrice: service.startingPrice, homeService: service.homeService, shopVisit: service.shopVisit })),
+  saveShop: (shop: Omit<ProviderShop, 'area'>) => updated(change('/provider/shop', 'PUT', shop)),
   toggleService: (_id: number, _name: string, serviceId: string) => updated(change(`/provider/services/${serviceId}/toggle`, 'POST')),
   uploadServiceCover: (serviceId: string, cover: File, layout: CoverLayout) => {
     const form = new FormData()

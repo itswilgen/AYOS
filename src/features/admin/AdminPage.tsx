@@ -99,6 +99,9 @@ export default function AdminPage() {
   const [pendingCovers, setPendingCovers] = useState(0);
   /** The search the open list shows, which may differ from what is being typed. */
   const loadedSearch = useRef("");
+  /** Counts loads and live refreshes, so whichever answer is older never replaces the newer list. */
+  const loads = useRef(0);
+  const refreshes = useRef(0);
   /** The number beside "Provider listings", and the open list itself, kept fresh without the loading state. */
   const refreshCovers = useCallback(async () => {
     const response = await adminService.get<{ count: number }>(
@@ -117,11 +120,15 @@ export default function AdminPage() {
     async () => {
       await refreshCovers();
       if (section.id !== "listings" || saving) return;
+      const loadsBefore = loads.current;
       const response = await adminService.list<RecordValue>("/admin/listings", {
         page,
         per_page: 20,
         q: loadedSearch.current || undefined,
       });
+      // The admin moved to another page, search or section meanwhile.
+      if (loads.current !== loadsBefore) return;
+      refreshes.current += 1;
       setRows(response.data);
     },
     reviewsListings,
@@ -134,6 +141,8 @@ export default function AdminPage() {
       setDetail(null);
       setPage(targetPage);
       loadedSearch.current = search;
+      loads.current += 1;
+      const refreshesBefore = refreshes.current;
       try {
         if (!permissionsLoaded.current) {
           setPermissions((await adminService.access()).permissions);
@@ -194,7 +203,7 @@ export default function AdminPage() {
             pathBySection[section.id],
             params,
           )) as AdminPageResult<RecordValue>;
-          setRows(response.data);
+          if (refreshes.current === refreshesBefore) setRows(response.data);
           setMeta({
             current_page: response.current_page,
             last_page: response.last_page,

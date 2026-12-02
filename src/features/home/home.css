@@ -128,6 +128,11 @@
 .app-notification-list strong { font-size: .84rem; }
 .app-notification-list p { margin: 2px 0; color: var(--ayos-body); font-size: .8rem; }
 .app-notification-list small { color: var(--ayos-muted); font-size: .75rem; }
+.app-notification-list li > .app-notice-card { min-width: 0; flex: 1; }
+.app-notice-card > button { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.app-notice-card > button:focus-visible { outline: 2px solid var(--ayos-sky); outline-offset: 3px; }
+.app-notice-toggle :is(strong, small) { display: block; }
+.app-notification-list .app-notice-full { margin: 6px 0 0; white-space: pre-line; overflow-wrap: anywhere; }
 /* Notice cards in the bell: a two-line preview; clicking opens the whole message, clicking again closes it. */
 .app-notification-list .app-notice-toggle { display: flex; align-items: flex-start; gap: 10px; }
 .app-notice-toggle > span { min-width: 0; flex: 1; }
@@ -347,3 +352,8 @@
 /* Price guide on a search result, for the service that was searched */
 .provider-meta > .search-price { color: var(--ayos-body); }
 .provider-meta > .search-price strong { color: var(--ayos-ink); font-size: .82rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Phones: the notifications use the full width instead of hanging from the bell, where the left side was cut off. */
+@media (max-width: 480px) {
+  .app-popover.app-notice-popover { position: fixed; top: 72px; right: 12px; left: 12px; width: auto; }
+}

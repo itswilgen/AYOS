@@ -14,6 +14,7 @@ export interface ProviderRequest {
   photos: string[]
   createdAt: string
   status: RequestStatus
+  serviceMode: 'home' | 'shop'
 }
 
 export interface ProviderJob {
@@ -23,7 +24,9 @@ export interface ProviderJob {
   customerName: string
   approximateLocation: string
   scheduledAt: string | null
+  /** The client's address, or the provider's own shop for a shop visit. */
   address: string | null
+  serviceMode: 'home' | 'shop'
   status: JobStatus
   /** An open request to move the visit, from either side. */
   reschedule: { requestedBy: 'customer' | 'provider'; proposedAt: string; reason: string | null } | null
@@ -31,7 +34,8 @@ export interface ProviderJob {
 
 export type CoverReviewStatus = 'pending' | 'approved' | 'rejected'
 export interface ServiceCover extends CoverLayout { image: string; status: CoverReviewStatus; note: string | null }
-export interface ProviderService { id: string; category: string; description: string; /** Price guide in whole pesos, null when it depends on the job. */ startingPrice: number | null; active: boolean; cover: ServiceCover | null }
+export interface ProviderService { id: string; category: string; description: string; /** Price guide in whole pesos, null when it depends on the job. */ startingPrice: number | null; active: boolean; homeService: boolean; shopVisit: boolean; cover: ServiceCover | null }
+export interface ProviderShop { region: string; province: string; city: string; barangay: string; addressLine: string; area: string }
 export interface ProviderServiceArea { id: string; region: string; province: string; city: string; barangay?: string; active: boolean }
 export interface ProviderReview { id: string; rating: number; comment: string; service: string; date: string; customerName: string }
 export interface PortfolioItem { id: string; title: string; category: string; image: string }
@@ -42,6 +46,7 @@ export interface ProviderProfile {
   photo: string | null
   verified: boolean
   portfolio: PortfolioItem[]
+  shop: ProviderShop | null
 }
 export interface ProviderAccess {
   kind: 'trial' | 'lifetime'

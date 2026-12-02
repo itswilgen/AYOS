@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties, type MouseEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, Award, BadgeCheck, CalendarDays, Hammer, MapPin, MessageCircle, MessagesSquare, PencilLine, Repeat2, Trophy, type LucideIcon } from 'lucide-react'
+import ServiceModeTags from '../../components/common/ServiceModeTags'
 import Button from '../../components/ui/Button'
 import { ApiError } from '../../lib/api/client'
 import { messagesService, providerProfileService } from '../../services/messages.service'
@@ -163,6 +164,7 @@ export default function ProviderProfilePage() {
             <div>
               <h3>{service.category}</h3>
               {service.startingPrice !== null && <p className="pp-service-price">From <strong>{peso(service.startingPrice)}</strong></p>}
+              <ServiceModeTags home={service.homeService} shop={service.shopVisit} shopArea={profile.shopArea} />
               {service.description && <p>{service.description}</p>}
               {service.completedJobs > 0 && <p className="pp-service-meta">{plural(service.completedJobs, 'job')} done</p>}
             </div>

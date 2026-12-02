@@ -141,6 +141,7 @@ Route::middleware(['auth:sanctum', 'verified', 'account.active'])->group(functio
     Route::delete('/provider/services/{serviceId}/cover', [ProviderController::class, 'removeServiceCover']);
     Route::post('/provider/areas', [ProviderController::class, 'addArea']);
     Route::delete('/provider/areas/{areaId}', [ProviderController::class, 'removeArea']);
+    Route::put('/provider/shop', [ProviderController::class, 'saveShop']);
     Route::patch('/provider/profile', [ProviderController::class, 'saveProfile']);
     Route::post('/provider/profile/photo', [ProviderController::class, 'profilePhoto'])->middleware('throttle:10,1');
     Route::post('/provider/portfolio', [ProviderController::class, 'addPortfolio'])->middleware('throttle:10,1');

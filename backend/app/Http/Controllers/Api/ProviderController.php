@@ -9,6 +9,7 @@ use App\Services\ActivationPayments;
 use App\Services\Conversations;
 use App\Services\JobReschedules;
 use App\Services\PlatformSettings;
+use App\Services\ProviderShops;
 use App\Services\ProviderWorkspace;
 use App\Services\PublicImageStore;
 use App\Services\ReferenceCache;
@@ -25,7 +26,7 @@ use Throwable;
 
 class ProviderController extends Controller
 {
-    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private SecurityAuditLogger $audit, private PublicImageStore $images, private Conversations $conversations, private ServiceEmails $emails, private AccountSignals $signals) {}
+    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private SecurityAuditLogger $audit, private PublicImageStore $images, private Conversations $conversations, private ServiceEmails $emails, private AccountSignals $signals, private ProviderShops $shops) {}
 
     public function submitActivationPayment(SubmitActivationPaymentRequest $request, ActivationPayments $payments): JsonResponse
     {
@@ -190,8 +191,10 @@ class ProviderController extends Controller
             abort(409, 'Your free client quota is complete.');
         }
         if ($data['accepting']) {
-            abort_unless(DB::table('provider_services')->where('provider_profile_id', $profile->id)->where('active', true)->exists()
-                && DB::table('provider_service_areas')->where('provider_profile_id', $profile->id)->where('active', true)->exists(),
+            $services = DB::table('provider_services')->where('provider_profile_id', $profile->id)->where('active', true);
+            // A shop visit needs no service area: the client comes to the shop.
+            abort_unless($services->clone()->where('shop_visit', true)->exists()
+                || ($services->exists() && DB::table('provider_service_areas')->where('provider_profile_id', $profile->id)->where('active', true)->exists()),
                 409, 'Add an active service and service area before receiving requests.');
         }
         DB::table('provider_profiles')->where('id', $profile->id)->update(['accepting_requests' => $data['accepting'], 'updated_at' => now()]);
@@ -290,7 +293,8 @@ class ProviderController extends Controller
         $profile = $this->workspace->approved($request->user()->id);
         $data = $request->validate(['category' => ['required', 'string', Rule::exists('service_categories', 'name')], 'description' => ['nullable', 'string', 'max:240'],
             // Price guide, in whole pesos; empty when the price depends on the job.
-            'startingPrice' => ['nullable', 'integer', 'between:50,500000']]);
+            'startingPrice' => ['nullable', 'integer', 'between:50,500000'],
+            'homeService' => ['sometimes', 'boolean'], 'shopVisit' => ['sometimes', 'boolean']]);
         $price = isset($data['startingPrice']) ? (int) $data['startingPrice'] : null;
         $categoryId = DB::table('service_categories')->where('name', $data['category'])->value('id');
         if ($serviceId) {
@@ -300,7 +304,9 @@ class ProviderController extends Controller
                 throw ValidationException::withMessages(['category' => 'This service is already listed.']);
             }
             $categoryChanged = (int) $service->service_category_id !== (int) $categoryId;
+            $modes = $this->serviceModes($profile->id, $data, $service);
             DB::table('provider_services')->where('id', $serviceId)->update([
+                ...$modes,
                 'service_category_id' => $categoryId, 'description' => trim($data['description'] ?? ''), 'starting_price' => $price, 'updated_at' => now(),
                 ...($categoryChanged && $service->cover_path ? ['cover_status' => 'pending', 'cover_review_note' => null, 'cover_submitted_at' => now(), 'cover_reviewed_at' => null] : []),
             ]);
@@ -309,11 +315,31 @@ class ProviderController extends Controller
             }
         } else {
             abort_if(DB::table('provider_services')->where('provider_profile_id', $profile->id)->where('service_category_id', $categoryId)->exists(), 409, 'This service is already listed.');
-            DB::table('provider_services')->insert(['provider_profile_id' => $profile->id, 'service_category_id' => $categoryId,
+            DB::table('provider_services')->insert([...$this->serviceModes($profile->id, $data), 'provider_profile_id' => $profile->id, 'service_category_id' => $categoryId,
                 'description' => trim($data['description'] ?? ''), 'starting_price' => $price, 'active' => true, 'created_at' => now(), 'updated_at' => now()]);
         }
 
         return $this->workspace($request);
+    }
+
+    /**
+     * Where the service is done. Fields that weren't sent keep their value (a new service is home service).
+     *
+     * @param  array<string, mixed>  $data
+     * @return array{home_service: bool, shop_visit: bool}
+     */
+    private function serviceModes(int $profileId, array $data, ?object $service = null): array
+    {
+        $home = (bool) ($data['homeService'] ?? $service?->home_service ?? true);
+        $shop = (bool) ($data['shopVisit'] ?? $service?->shop_visit ?? false);
+        if (! $home && ! $shop) {
+            throw ValidationException::withMessages(['homeService' => 'Choose Home service, Visit my shop, or both.']);
+        }
+        if ($shop && ! $this->shops->find($profileId)) {
+            throw ValidationException::withMessages(['shopVisit' => 'Add your shop address on the Profile page first.']);
+        }
+
+        return ['home_service' => $home, 'shop_visit' => $shop];
     }
 
     public function toggleService(Request $request, int $serviceId): JsonResponse
@@ -412,6 +438,35 @@ class ProviderController extends Controller
         $profile = $this->workspace->approved($request->user()->id);
         $data = $request->validate(['region' => ['required', 'string', 'max:160'], 'province' => ['nullable', 'string', 'max:160'],
             'city' => ['required', 'string', 'max:160'], 'barangay' => ['nullable', 'string', 'max:160']]);
+        [$region, $province, $city, $barangay] = $this->resolveArea($data);
+        abort_if(DB::table('provider_service_areas')->where('provider_profile_id', $profile->id)->where('city_municipality_code', $city->code)->where('barangay_code', $barangay?->code)->exists(), 409, 'This service area is already listed.');
+        DB::table('provider_service_areas')->insert(['provider_profile_id' => $profile->id, 'region_code' => $region->code,
+            'province_code' => $province?->code, 'city_municipality_code' => $city->code, 'barangay_code' => $barangay?->code,
+            'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $this->workspace($request);
+    }
+
+    /** The provider's shop, for services done there. The exact address stays private until a request is accepted. */
+    public function saveShop(Request $request): JsonResponse
+    {
+        $profile = $this->workspace->approved($request->user()->id);
+        $data = $request->validate(['region' => ['required', 'string', 'max:160'], 'province' => ['nullable', 'string', 'max:160'],
+            'city' => ['required', 'string', 'max:160'], 'barangay' => ['required', 'string', 'max:160'], 'addressLine' => ['required', 'string', 'min:3', 'max:255']]);
+        [, , $city, $barangay] = $this->resolveArea($data);
+        $this->shops->save($profile->id, $city->code, $barangay->code, $data['addressLine']);
+
+        return $this->workspace($request);
+    }
+
+    /**
+     * Turns the names the pickers send into the official places, or fails on the field that doesn't exist.
+     *
+     * @param  array{region: string, province?: string|null, city: string, barangay?: string|null}  $data
+     * @return array{0: object, 1: object|null, 2: object, 3: object|null}
+     */
+    private function resolveArea(array $data): array
+    {
         $region = DB::table('regions')->where('name', $data['region'])->first();
         if (! $region) {
             throw ValidationException::withMessages(['region' => 'Choose a valid region.']);
@@ -428,12 +483,8 @@ class ProviderController extends Controller
         if (filled($data['barangay'] ?? null) && ! $barangay) {
             throw ValidationException::withMessages(['barangay' => 'Choose a valid barangay.']);
         }
-        abort_if(DB::table('provider_service_areas')->where('provider_profile_id', $profile->id)->where('city_municipality_code', $city->code)->where('barangay_code', $barangay?->code)->exists(), 409, 'This service area is already listed.');
-        DB::table('provider_service_areas')->insert(['provider_profile_id' => $profile->id, 'region_code' => $region->code,
-            'province_code' => $province?->code, 'city_municipality_code' => $city->code, 'barangay_code' => $barangay?->code,
-            'active' => true, 'created_at' => now(), 'updated_at' => now()]);
 
-        return $this->workspace($request);
+        return [$region, $province, $city, $barangay];
     }
 
     public function removeArea(Request $request, int $areaId): JsonResponse
