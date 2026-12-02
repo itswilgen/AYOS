@@ -10,7 +10,8 @@ What runs on the server (`compose.prod.yaml`):
 | `web` (Caddy) | HTTPS certificate, the React app, sends requests to the right place, and **load-balances** between the two PHP containers. The only one open to the internet (ports 80 and 443). |
 | `backend`, `backend-2` (PHP-FPM) | Two identical copies of the Laravel API (sign-in, uploads). If one crashes or is restarting, Caddy sends everyone to the other. |
 | `redis` | Cache, sessions and rate-limit counters, shared by both PHP containers (so you stay signed in whichever one answers). Saved to disk. |
-| `reverb` | Live chat sockets |
+| `reverb` | Live chat sockets, and the live signals for notifications |
+| `scheduler` | Timed jobs: the providers' visit reminders (7 AM Manila, checked every 5 minutes) |
 | `postgres` | The database |
 
 ---

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { ArrowRight, Bell, BriefcaseBusiness, CalendarDays, ChevronDown, ClipboardList, House, LayoutDashboard, MapPinned, Menu, MessagesSquare, ShieldCheck, Star, UserRound, Wrench, X } from 'lucide-react'
 import Brand from '../../components/common/Brand'
 import { useAuth } from '../../lib/auth/useAuth'
 import { useInboxUnread } from '../../lib/hooks/useInboxUnread'
+import { useAccountRefresh } from '../../lib/realtime/useAccountRefresh'
 import { providerWorkspaceService } from '../../services/provider.service'
 import type { ProviderWorkspaceData } from '../../types/provider'
 import type { ProviderOutletContext } from './provider-context'
@@ -62,13 +63,26 @@ export default function ProviderLayout() {
     return () => document.removeEventListener('keydown', onEscape)
   }, [])
 
+  // New notifications (a visit reminder, a request, the application's result) show without a reload. A refresh
+  // that was already on its way when the provider saved something is dropped, so it can't bring old data back.
+  const changes = useRef(0)
+  useAccountRefresh('notifications', async () => {
+    if (!user) return
+    const before = changes.current
+    const workspace = await providerWorkspaceService.getWorkspace(user.id, user.name)
+    if (changes.current === before) setData(workspace)
+  })
+
   const run: ProviderOutletContext['run'] = async (action, success) => {
     if (!user || busy) return false
+    changes.current += 1
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      setData(await action(user.id, user.name))
+      const workspace = await action(user.id, user.name)
+      changes.current += 1
+      setData(workspace)
       if (success) setMessage(success)
       return true
     } catch (cause) {
@@ -98,7 +112,7 @@ export default function ProviderLayout() {
         <div className="provider-topbar-actions">{approved ? <><Link className="provider-bell" to="/provider/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ''}`}><Bell size={20} aria-hidden="true" />{unread > 0 && <i aria-hidden="true" />}</Link><Link className="provider-user" to="/provider/profile"><span>{initials}</span><strong>{user?.name.trim().split(/\s+/)[0] || 'Provider'}</strong><ChevronDown size={15} aria-hidden="true" /></Link></> : <Link className="provider-topbar-customer" to="/home">Customer mode <ArrowRight size={16} aria-hidden="true" /></Link>}</div>
       </header>}
       <main id="provider-main" className={`provider-main${data && !approved ? ' provider-main-onboarding' : ''}`}>
-        {loading ? <div className="provider-state" role="status">Loading your provider workspace…</div> : !data ? <div className="provider-state" role="alert"><h1>Workspace unavailable</h1><p>{error}</p><button type="button" className="provider-button provider-button-primary" onClick={() => void load()}>Try again</button></div> : !data.approved ? <div className="provider-state provider-onboarding-state"><div className="provider-onboarding-brand"><Brand to="/provider" /></div><span className="provider-onboarding-icon"><BriefcaseBusiness size={25} aria-hidden="true" /></span><span className="provider-eyebrow">{data.applicationStatus === 'none' ? 'START YOUR APPLICATION' : 'APPLICATION STATUS'}</span><h1>{data.applicationStatus === 'none' ? 'Become an AYOS provider' : data.applicationStatus === 'rejected' ? 'Application not approved' : 'Application under review'}</h1><p>{data.applicationStatus === 'none' ? 'Share your skills and service area to start your provider application.' : data.applicationStatus === 'rejected' ? 'Your provider application was not approved. Contact AYOS support for details.' : 'We’re reviewing your application. Your provider tools will be available once it’s approved.'}</p><div className="provider-state-actions">{data.applicationStatus === 'none' && <Link className="provider-button provider-button-primary" to="/provider/apply">Apply now <ArrowRight size={16} aria-hidden="true" /></Link>}<Link className="provider-button" to="/home">Return to customer mode</Link></div></div> : <>
+        {loading ? <div className="provider-state" role="status">Loading your provider workspace…</div> : !data ? <div className="provider-state" role="alert"><h1>Workspace unavailable</h1><p>{error}</p><button type="button" className="provider-button provider-button-primary" onClick={() => void load()}>Try again</button></div> : !data.approved ? <div className="provider-state provider-onboarding-state"><div className="provider-onboarding-brand"><Brand to="/provider" /></div><span className="provider-onboarding-icon"><BriefcaseBusiness size={25} aria-hidden="true" /></span><span className="provider-eyebrow">{data.applicationStatus === 'none' ? 'START YOUR APPLICATION' : 'APPLICATION STATUS'}</span><h1>{data.applicationStatus === 'none' ? 'Become an AYOS provider' : data.applicationStatus === 'rejected' ? 'Application not approved' : data.applicationStatus === 'needs_changes' ? 'Application needs changes' : 'Application under review'}</h1><p>{data.applicationStatus === 'none' ? 'Share your skills and service area to start your provider application.' : data.applicationStatus === 'rejected' ? 'Your provider application was not approved. You can apply again.' : data.applicationStatus === 'needs_changes' ? 'Update your details and send your application again.' : 'We’re reviewing your application. Your provider tools will be available once it’s approved.'}</p>{data.applicationNote && <p className="provider-application-note"><strong>Note from AYOS</strong>{data.applicationNote}</p>}<div className="provider-state-actions">{(data.applicationStatus === 'rejected' || data.applicationStatus === 'needs_changes') && <Link className="provider-button provider-button-primary" to="/provider/apply">Apply again <ArrowRight size={16} aria-hidden="true" /></Link>}{data.applicationStatus === 'none' && <Link className="provider-button provider-button-primary" to="/provider/apply">Apply now <ArrowRight size={16} aria-hidden="true" /></Link>}<Link className="provider-button" to="/home">Return to customer mode</Link></div></div> : <>
           {error && <div className="provider-alert provider-alert-error" role="alert"><span>{error}</span><button type="button" onClick={() => setError('')} aria-label="Dismiss error"><X size={16} /></button></div>}
           {message && <div className="provider-alert provider-alert-success" role="status"><span>{message}</span><button type="button" onClick={() => setMessage('')} aria-label="Dismiss message"><X size={16} /></button></div>}
           <Outlet context={{ data, busy, error, run, clearError: () => setError(''), message } satisfies ProviderOutletContext} />

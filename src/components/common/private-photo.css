@@ -1,0 +1,4 @@
+/* The photo is a button, not a link; each place (request, chat) gives it its size. */
+.private-photo { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: zoom-in; }
+.private-photo:disabled { cursor: progress; }
+.private-photo-error { display: block; margin-top: 6px; color: var(--ayos-error); font-weight: 600; }

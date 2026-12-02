@@ -167,6 +167,7 @@ Route::middleware(['auth:sanctum', 'verified', 'account.active', 'admin'])->pref
     Route::post('/providers/{providerId}/verify-identity', [AdminController::class, 'verifyProvider'])->middleware('admin.permission:providers.manage');
     Route::get('/listings', [AdminController::class, 'listings'])->middleware('admin.permission:listings.manage');
     Route::patch('/listings/{type}/{listingId}/visibility', [AdminController::class, 'setListingVisibility'])->middleware('admin.permission:listings.manage');
+    Route::get('/pending-covers', [AdminController::class, 'pendingCovers'])->middleware('admin.permission:listings.manage');
     Route::post('/listings/service/{serviceId}/cover-review', [AdminController::class, 'reviewServiceCover'])->middleware('admin.permission:listings.manage');
     Route::get('/requests', [AdminController::class, 'requests'])->middleware('admin.permission:requests.view');
     Route::get('/categories', [AdminController::class, 'categories'])->middleware('admin.permission:categories.manage');

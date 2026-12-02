@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronDown, RotateCw } from 'lucide-react'
 import { serviceSearchPath } from '../../features/home/home-links'
-import { serviceIcons } from '../../features/home/service-visuals'
 import { locationsService } from '../../services/locations.service'
 import { servicesService } from '../../services/home.service'
 import type { ServiceCategory, ServiceLocationSummary } from '../../types/marketplace'
@@ -86,15 +85,11 @@ export default function ServicesMenu() {
 
       {data.status === 'ready' && (data.categories.length
         ? <ul className="app-services-list">
-          {data.categories.map((category) => {
-            const Icon = serviceIcons[category.icon]
-            return <li key={category.id}>
-              <Link to={serviceSearchPath(category.name, data.location)} onClick={() => setOpen(false)}>
-                <span className="app-services-icon" aria-hidden="true"><Icon size={18} /></span>
-                <span className="app-services-text"><strong>{category.name}</strong><small>{category.shortDescription}</small></span>
-              </Link>
-            </li>
-          })}
+          {data.categories.map((category) => <li key={category.id}>
+            <Link to={serviceSearchPath(category.name, data.location)} onClick={() => setOpen(false)}>
+              <span className="app-services-text"><strong>{category.name}</strong><small>{category.shortDescription}</small></span>
+            </Link>
+          </li>)}
         </ul>
         : <p className="app-popover-empty">No services are available yet.</p>)}
     </section>}

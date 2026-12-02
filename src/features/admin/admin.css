@@ -219,6 +219,10 @@
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+/* Covers waiting for review: red, so it stands out from the applications number. */
+.admin-nav-link i.is-review {
+  background: var(--admin-red);
+}
 .admin-sidebar-footer {
   margin-top: auto;
   display: grid;

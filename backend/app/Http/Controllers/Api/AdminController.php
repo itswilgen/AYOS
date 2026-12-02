@@ -15,6 +15,7 @@ use App\Http\Requests\Admin\SetUserStatusRequest;
 use App\Http\Requests\Admin\UpdatePlatformSettingsRequest;
 use App\Models\Role;
 use App\Models\User;
+use App\Services\AccountSignals;
 use App\Services\ActivationPayments;
 use App\Services\GateStats;
 use App\Services\PlatformNoticeBroadcaster;
@@ -31,7 +32,7 @@ use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
-    public function __construct(private PlatformSettings $settings, private SecurityAuditLogger $audit, private ProviderWorkspace $workspace, private PlatformNoticeBroadcaster $notices) {}
+    public function __construct(private PlatformSettings $settings, private SecurityAuditLogger $audit, private ProviderWorkspace $workspace, private PlatformNoticeBroadcaster $notices, private AccountSignals $signals) {}
 
     private function pageSize(Request $request): int
     {
@@ -185,9 +186,13 @@ class AdminController extends Controller
                 'status' => $data['status'], 'review_note' => $data['note'] ?? null,
                 'approved_at' => $data['status'] === 'approved' ? now() : null, 'updated_at' => now(),
             ]);
-            $title = ['approved' => 'Provider application approved', 'needs_changes' => 'Provider application needs changes', 'rejected' => 'Provider application update'][$data['status']];
-            $detail = $data['note'] ?? ($data['status'] === 'approved' ? 'Your provider workspace is ready to use.' : 'Please review your application status.');
-            $this->workspace->notify((int) $provider->id, $title, $detail, '/provider');
+            $title = ['approved' => 'Provider application approved', 'needs_changes' => 'Provider application needs changes', 'rejected' => 'Provider application not approved'][$data['status']];
+            $detail = filled($data['note'] ?? null) ? 'Note from AYOS: '.$data['note'] : 'Your provider workspace is ready to use.';
+            // The customer bell: the provider workspace (and its notifications) is closed until the approval.
+            $this->workspace->notifyCustomer((int) $provider->user_id, $title, $detail, '/provider');
+            if ($data['status'] === 'approved') {
+                $this->workspace->notify((int) $provider->id, $title, $detail, '/provider');
+            }
             $this->audit->record('PROVIDER_'.strtoupper($data['status']), $request->user()->id, $request,
                 ['provider_id' => (int) $provider->id, 'old_status' => $provider->status, 'new_status' => $data['status']]);
 
@@ -332,7 +337,15 @@ class AdminController extends Controller
             return $service;
         });
 
+        $this->signals->covers();
+
         return response()->json(['id' => $service->id, 'cover_status' => $data['decision']]);
+    }
+
+    /** The number beside "Provider listings" in the admin menu. */
+    public function pendingCovers(): JsonResponse
+    {
+        return response()->json(['data' => ['count' => DB::table('provider_services')->where('cover_status', 'pending')->count()]]);
     }
 
     public function requests(Request $request): JsonResponse

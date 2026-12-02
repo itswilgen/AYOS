@@ -274,7 +274,10 @@
 .provider-detail-list dt svg { color: var(--pv-blue); }
 .provider-detail-list dd { margin: 4px 0 0; color: #263943; font-size: .84rem; font-weight: 700; }
 .provider-photo-grid { display: flex; flex-wrap: wrap; gap: 12px; }
-.provider-photo-grid a { position: relative; display: block; width: 170px; aspect-ratio: 1.4; overflow: hidden; border-radius: var(--pv-radius-sm, 5px); }
+.provider-application-note { width: 100%; margin: 0 0 22px; padding: 12px 14px; border: 1px solid var(--ayos-line); border-radius: var(--radius-md); color: var(--ayos-ink); background: var(--ayos-canvas); text-align: left; white-space: pre-line; overflow-wrap: anywhere; }
+.provider-application-note strong { display: block; margin-bottom: 2px; font-size: .78rem; }
+.provider-photo-grid > div { width: 170px; }
+.provider-photo-grid .private-photo { position: relative; display: block; width: 170px; aspect-ratio: 1.4; overflow: hidden; border-radius: var(--pv-radius-sm, 5px); }
 .provider-photo-grid img { width: 100%; height: 100%; object-fit: cover; }
 .provider-photo-grid span { position: absolute; inset: auto 0 0; padding: 6px; color: #fff; background: rgb(15 43 57 / 80%); font-size: .65rem; text-align: center; }
 .provider-muted { margin: 0 0 15px; color: var(--pv-muted); font-size: .8rem; }

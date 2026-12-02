@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, CheckCheck, Flag, ShieldCheck, TicketCheck } from 'lucide-react'
 import { ApiError } from '../../lib/api/client'
 import { usePolling } from '../../lib/hooks/usePolling'
+import PrivatePhoto from '../../components/common/PrivatePhoto'
 import { isLiveConnected, joinTyping, onConnectionChange, onConversationSignal, useLiveConnected, type ConversationSignal } from '../../lib/realtime/live-chat'
 import { refreshInboxUnread } from '../../lib/hooks/useInboxUnread'
 import { messagesService } from '../../services/messages.service'
@@ -187,7 +188,7 @@ function Bubble({ message, seen, onReport }: { message: ChatMessage; seen: boole
   return <div className={`chat-message${message.mine ? ' is-mine' : ''}`}>
     <div className={`chat-bubble${message.hidden ? ' is-hidden' : ''}${message.image && !message.body ? ' is-photo' : ''}`}>
       {message.hidden ? <p>Message removed by AYOS</p> : <>
-        {message.image && <a className="chat-photo" href={message.image} target="_blank" rel="noreferrer"><img src={message.image} alt={message.mine ? 'Photo you sent' : 'Photo they sent'} loading="lazy" /></a>}
+        {message.image && <PrivatePhoto className="chat-photo" src={message.image} alt={message.mine ? 'Photo you sent' : 'Photo they sent'} lazy />}
         {message.body && <p>{message.body}</p>}
       </>}
     </div>

@@ -5,6 +5,7 @@ import Brand from '../common/Brand'
 import ServicesMenu from './ServicesMenu'
 import { useAuth } from '../../lib/auth/useAuth'
 import { useInboxUnread } from '../../lib/hooks/useInboxUnread'
+import { useAccountRefresh } from '../../lib/realtime/useAccountRefresh'
 import { notificationsService } from '../../services/home.service'
 import type { NotificationSummary } from '../../types/marketplace'
 import NotificationTabs from '../common/NotificationTabs'
@@ -36,6 +37,7 @@ export default function AuthenticatedHeader() {
   useEffect(() => {
     void notificationsService.getNotifications().then(setNotifications).catch(() => {})
   }, [])
+  useAccountRefresh('notifications', () => notificationsService.getNotifications().then(setNotifications))
 
   useEffect(() => {
     const closeOnOutside = (event: PointerEvent) => {

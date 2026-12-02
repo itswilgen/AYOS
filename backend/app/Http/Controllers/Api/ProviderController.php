@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Provider\SubmitActivationPaymentRequest;
+use App\Services\AccountSignals;
 use App\Services\ActivationPayments;
 use App\Services\Conversations;
 use App\Services\JobReschedules;
@@ -24,7 +25,7 @@ use Throwable;
 
 class ProviderController extends Controller
 {
-    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private SecurityAuditLogger $audit, private PublicImageStore $images, private Conversations $conversations, private ServiceEmails $emails) {}
+    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private SecurityAuditLogger $audit, private PublicImageStore $images, private Conversations $conversations, private ServiceEmails $emails, private AccountSignals $signals) {}
 
     public function submitActivationPayment(SubmitActivationPaymentRequest $request, ActivationPayments $payments): JsonResponse
     {
@@ -107,7 +108,7 @@ class ProviderController extends Controller
             DB::transaction(function () use ($userId, $data, &$stored): void {
                 DB::table('users')->where('id', $userId)->lockForUpdate()->first();
                 $profile = DB::table('provider_profiles')->where('user_id', $userId)->lockForUpdate()->first();
-                abort_if($profile && $profile->status !== 'needs_changes', 409, 'A provider application already exists.');
+                abort_if($profile && ! in_array($profile->status, ['needs_changes', 'rejected'], true), 409, 'A provider application already exists.');
                 $attributes = ['display_name' => trim($data['displayName']), 'bio' => trim($data['bio'] ?? ''),
                     'years_experience' => $data['yearsExperience'], 'status' => 'pending', 'review_note' => null, 'updated_at' => now()];
                 if ($profile) {
@@ -303,6 +304,9 @@ class ProviderController extends Controller
                 'service_category_id' => $categoryId, 'description' => trim($data['description'] ?? ''), 'starting_price' => $price, 'updated_at' => now(),
                 ...($categoryChanged && $service->cover_path ? ['cover_status' => 'pending', 'cover_review_note' => null, 'cover_submitted_at' => now(), 'cover_reviewed_at' => null] : []),
             ]);
+            if ($categoryChanged && $service->cover_path) {
+                $this->signals->covers();
+            }
         } else {
             abort_if(DB::table('provider_services')->where('provider_profile_id', $profile->id)->where('service_category_id', $categoryId)->exists(), 409, 'This service is already listed.');
             DB::table('provider_services')->insert(['provider_profile_id' => $profile->id, 'service_category_id' => $categoryId,
@@ -348,6 +352,7 @@ class ProviderController extends Controller
         if ($service->cover_path) {
             Storage::disk('public')->delete($service->cover_path);
         }
+        $this->signals->covers();
 
         return $this->workspace($request);
     }
@@ -379,6 +384,7 @@ class ProviderController extends Controller
         if ($service->cover_path) {
             Storage::disk('public')->delete($service->cover_path);
         }
+        $this->signals->covers();
 
         return $this->workspace($request);
     }

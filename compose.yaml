@@ -42,7 +42,7 @@ services:
       context: ./backend
       dockerfile: Dockerfile
     restart: unless-stopped
-    environment:
+    environment: &backend-env
       APP_ENV: local
       APP_DEBUG: "true"
       APP_URL: http://localhost:8010
@@ -123,6 +123,25 @@ services:
       REVERB_ALLOWED_ORIGINS: localhost,127.0.0.1
     ports:
       - "127.0.0.1:8090:8080"
+    volumes:
+      - ./backend:/var/www/html
+      - ayos-backend-vendor:/var/www/html/vendor
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      backend:
+        condition: service_started
+
+  # Runs Laravel's schedule (backend/routes/console.php), e.g. the providers' visit reminders.
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    entrypoint: ["php", "artisan", "schedule:work"]
+    environment: *backend-env
     volumes:
       - ./backend:/var/www/html
       - ayos-backend-vendor:/var/www/html/vendor

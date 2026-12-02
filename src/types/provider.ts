@@ -61,7 +61,9 @@ export interface ProviderAccess {
 export interface ProviderNotification { id: string; title: string; detail: string; createdAt: string; read: boolean; href: string; category: NotificationCategory }
 export interface ProviderWorkspaceData {
   approved: boolean
-  applicationStatus: 'none' | 'pending' | 'approved' | 'rejected'
+  applicationStatus: 'none' | 'pending' | 'needs_changes' | 'approved' | 'rejected' | 'suspended'
+  /** The admin's note on a rejected application or one that needs changes. */
+  applicationNote: string | null
   acceptingRequests: boolean
   requests: ProviderRequest[]
   jobs: ProviderJob[]

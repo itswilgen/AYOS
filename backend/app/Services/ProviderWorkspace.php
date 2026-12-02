@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Storage;
 
 class ProviderWorkspace
 {
-    public function __construct(private PlatformSettings $settings, private PayMongo $payMongo) {}
+    public function __construct(private PlatformSettings $settings, private PayMongo $payMongo, private AccountSignals $signals) {}
 
     public function profile(int $userId): ?object
     {
@@ -41,6 +41,7 @@ class ProviderWorkspace
             'provider_profile_id' => $profileId, 'title' => $title, 'detail' => $detail,
             'href' => $href, 'category' => self::category($href), 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->signals->notifications((int) DB::table('provider_profiles')->where('id', $profileId)->value('user_id'));
     }
 
     public function notifyCustomer(int $customerId, string $title, string $detail, string $href = '/my-requests'): void
@@ -49,6 +50,7 @@ class ProviderWorkspace
             'customer_id' => $customerId, 'title' => $title, 'detail' => $detail,
             'href' => $href, 'category' => self::category($href), 'created_at' => now(), 'updated_at' => now(),
         ]);
+        $this->signals->notifications($customerId);
     }
 
     /**
@@ -70,7 +72,7 @@ class ProviderWorkspace
     {
         $profile = $this->profile($userId);
         if (! $profile || $profile->status !== 'approved') {
-            return ['approved' => false, 'applicationStatus' => $profile?->status ?? 'none', 'acceptingRequests' => false,
+            return ['approved' => false, 'applicationStatus' => $profile?->status ?? 'none', 'applicationNote' => in_array($profile?->status, ['rejected', 'needs_changes'], true) ? $profile->review_note : null, 'acceptingRequests' => false,
                 'requests' => [], 'jobs' => [], 'services' => [], 'areas' => [], 'reviews' => [],
                 'profile' => ['displayName' => $profile?->display_name ?? '', 'bio' => '', 'yearsExperience' => 0, 'photo' => null, 'verified' => false, 'portfolio' => []],
                 'access' => ['kind' => 'trial', 'successfulClients' => 0, 'limit' => $this->settings->get('free_successful_client_quota', 10), 'activationFee' => $this->settings->get('lifetime_activation_fee', 0), 'paymentStatus' => null, 'paymentReference' => null,
@@ -138,7 +140,7 @@ class ProviderWorkspace
                 'createdAt' => $note->created_at, 'read' => $note->read_at !== null, 'href' => $note->href, 'category' => $note->category])->all();
 
         return [
-            'approved' => true, 'applicationStatus' => 'approved', 'acceptingRequests' => (bool) $profile->accepting_requests,
+            'approved' => true, 'applicationStatus' => 'approved', 'applicationNote' => null, 'acceptingRequests' => (bool) $profile->accepting_requests,
             'requests' => $requests->map(fn ($r) => ['id' => (string) $r->id, 'service' => $r->service_name,
                 'customerName' => $this->firstName($r->customer_name), 'approximateLocation' => $this->location($r),
                 'preferredAt' => $r->preferred_at, 'description' => $r->description, 'notes' => $r->notes,
