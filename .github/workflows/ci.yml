@@ -19,7 +19,7 @@ jobs:
     name: Frontend (typecheck, lint, tests, build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -46,7 +46,7 @@ jobs:
       QUEUE_CONNECTION: sync
       SANCTUM_STATEFUL_DOMAINS: localhost:5180,127.0.0.1:5180,localhost:8010,127.0.0.1:8010
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
