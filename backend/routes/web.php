@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\Api\VerificationController;
 use App\Http\Controllers\GoogleAuthController;
+use App\Http\Controllers\RegisterController;
 use Illuminate\Support\Facades\Route;
+
+// Its limits and CAPTCHA check are in ThrottleSensitiveAuthRoutes and RequireRecaptcha.
+Route::post('/register', RegisterController::class)->middleware('guest:web')->name('register');
 
 Route::middleware('throttle:10,1')->prefix('auth/google')->group(function (): void {
     Route::get('/redirect', [GoogleAuthController::class, 'redirect'])->name('google.redirect');

@@ -18,7 +18,7 @@ class Conversations
 {
     private const PAGE = 100;
 
-    public function __construct(private ProviderWorkspace $workspace, private ContactMasker $masker, private PublicImageStore $images, private ChatSignals $signals) {}
+    public function __construct(private ProviderWorkspace $workspace, private ContactMasker $masker, private PublicImageStore $images, private PhotoAllowance $allowance, private ChatSignals $signals) {}
 
     /**
      * @return object the conversation row, when the user takes part in it as the given side
@@ -57,6 +57,7 @@ class Conversations
         if ($text !== null && ! $this->contactShared($conversation)) {
             [$text, $masked] = $this->masker->mask($text);
         }
+        $this->allowance->ensureRoomFor($image ? 1 : 0, $senderId, 'image');
         $imagePath = $image ? $this->images->store($image, 'conversations/'.$conversation->id, 'image', 1600, 1600, 'local') : null;
 
         return DB::transaction(function () use ($conversation, $side, $senderId, $text, $masked, $imagePath): int {

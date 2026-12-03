@@ -1,5 +1,5 @@
 # AYOS production: Caddy (HTTPS + React app) → two PHP-FPM containers (Laravel), load-balanced → PostgreSQL,
-# plus Redis (cache, sessions, rate-limit counters) and Reverb for live chat.
+# plus Redis (cache, rate-limit counters) and Reverb for live chat.
 # Settings and secrets come from .env next to this file (copy deploy/.env.production.example).
 # Only Caddy is reachable from outside, on ports 80 and 443. See deploy/RUNBOOK.md.
 name: ayos-prod
@@ -24,15 +24,15 @@ x-laravel-env: &laravel-env
   DB_DATABASE: ayos
   DB_USERNAME: ayos
   DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
-  SESSION_DRIVER: redis
+  # In the database, not Redis: the device list and "sign out other devices" read and delete rows there.
+  SESSION_DRIVER: database
   SESSION_ENCRYPT: "true"
   SESSION_SECURE_COOKIE: "true"
   SESSION_SAME_SITE: lax
   SESSION_DOMAIN: ""
   SANCTUM_STATEFUL_DOMAINS: ${DOMAIN}
   CORS_ALLOWED_ORIGINS: https://${DOMAIN}
-  # Redis holds the cache (database 1) and sessions (database 0), shared by both PHP containers, so a
-  # person stays signed in whichever container answers, and rate limits count across both.
+  # Redis holds the cache and rate-limit counters, shared by both PHP containers, so limits count across both.
   CACHE_STORE: redis
   REDIS_CLIENT: phpredis
   REDIS_HOST: redis
@@ -51,6 +51,9 @@ x-backend: &backend
   restart: unless-stopped
   env_file: ${AYOS_ENV_FILE:-.env}
   environment: *laravel-env
+  # The most memory each container may use, so one that misbehaves is restarted instead of taking the whole
+  # server down with it. PHP: 8 workers at 40–60 MB, plus room for a large photo (fpm-pool.conf, php-prod.ini).
+  mem_limit: 1g
   volumes:
     # Every uploaded file: public ones (photos, covers) and private ones (ID documents, request and chat photos).
     # Both containers share this volume (same server), so either one can serve any file.
@@ -73,6 +76,7 @@ services:
   postgres:
     image: postgres:17.11-alpine
     restart: unless-stopped
+    mem_limit: 1g
     environment:
       POSTGRES_DB: ayos
       POSTGRES_USER: ayos
@@ -89,10 +93,11 @@ services:
   redis:
     image: redis:7.4.1-alpine
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
-    # Saved to disk (appendonly), so a restart doesn't sign everyone out. 256 MB is plenty for this size;
-    # when full, Redis drops the least-used keys that have an expiry (cache, sessions, counters all do).
+    # Saved to disk (appendonly), so a restart keeps the rate-limit counters. 256 MB is plenty for this size;
+    # when full, Redis drops the least-used keys that have an expiry (cache and counters do).
     command: ["sh", "-c", "exec redis-server --requirepass \"$$REDIS_PASSWORD\" --appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru"]
     volumes:
       - redis-data:/data
@@ -117,6 +122,7 @@ services:
   reverb:
     image: ayos-backend:prod
     restart: unless-stopped
+    mem_limit: 384m
     command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
     env_file: ${AYOS_ENV_FILE:-.env}
     environment: *laravel-env
@@ -133,6 +139,7 @@ services:
   scheduler:
     image: ayos-backend:prod
     restart: unless-stopped
+    mem_limit: 384m
     command: ["php", "artisan", "schedule:work"]
     env_file: ${AYOS_ENV_FILE:-.env}
     environment: *laravel-env
@@ -157,6 +164,7 @@ services:
         VITE_REVERB_HOST: ${DOMAIN}
     image: ayos-web:prod
     restart: unless-stopped
+    mem_limit: 384m
     environment:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in .env}

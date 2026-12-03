@@ -5,12 +5,16 @@ use App\Http\Middleware\EnsureAccountActive;
 use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\RequireAdminPermission;
 use App\Http\Middleware\RequireMfaCodeToDisable;
+use App\Http\Middleware\RequireRecaptcha;
 use App\Http\Middleware\ThrottleSensitiveAuthRoutes;
+use App\Services\SecurityAlerts;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
+use Illuminate\Support\Facades\Log;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -29,7 +33,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // to the app's own login page. Without this, a document link opened in a new tab crashed with a 500.
         $middleware->redirectGuestsTo(fn (Request $request) => $request->is('api/*') ? null : rtrim((string) config('app.frontend_url'), '/').'/login');
         $middleware->api(prepend: [EnforcePlatformAvailability::class]);
-        $middleware->web(append: [ThrottleSensitiveAuthRoutes::class, RequireMfaCodeToDisable::class]);
+        $middleware->web(append: [ThrottleSensitiveAuthRoutes::class, RequireRecaptcha::class, RequireMfaCodeToDisable::class]);
         $middleware->alias([
             'admin' => EnsureAdmin::class,
             'admin.permission' => RequireAdminPermission::class,
@@ -37,6 +41,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->report(function (Throwable $exception): void {
+            app(SecurityAlerts::class)->crashed($exception, request());
+        });
+        // A database error normally repeats the values people typed (emails, names). Log the query without them.
+        $exceptions->report(function (QueryException $exception): bool {
+            Log::error('Database error '.$exception->getCode().': '.$exception->getSql(), ['trace' => $exception->getTraceAsString()]);
+
+            return false;
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*')
                 || $request->is('login')

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Database\Factories\UserFactory;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -13,8 +15,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use SensitiveParameter;
+use Throwable;
 
 #[Fillable(['name', 'email', 'mobile_number', 'password'])]
 #[Hidden(['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'])]
@@ -39,6 +44,31 @@ class User extends Authenticatable implements MustVerifyEmail
             'longitude' => 'float',
             'address_line' => 'encrypted',
         ];
+    }
+
+    /**
+     * Sends after the response. Nobody waits for the mail server, and the time an answer takes can't show whether
+     * an email has an account. A mail failure is reported without failing the person's action.
+     */
+    public function notifyLater(Notification $notification): void
+    {
+        defer(function () use ($notification): void {
+            try {
+                $this->notify($notification);
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        });
+    }
+
+    public function sendEmailVerificationNotification(): void
+    {
+        $this->notifyLater(new VerifyEmail);
+    }
+
+    public function sendPasswordResetNotification(#[SensitiveParameter] $token): void
+    {
+        $this->notifyLater(new ResetPassword($token));
     }
 
     /** @return HasOne<UserProfile, $this> */

@@ -11,7 +11,6 @@ import { CONTACT_EMAIL } from '../../lib/contact'
 export const LEGAL_META = {
   status: 'draft' as 'draft' | 'final',
   version: 'Draft 1',
-  updated: '2026-11-18',
   contactEmail: CONTACT_EMAIL,
 }
 
@@ -30,6 +29,8 @@ export interface LegalDocument {
   path: '/terms' | '/privacy'
   title: string
   navLabel: string
+  /** Change this only when this document's own text changes. */
+  updated: string
   intro: string
   sections: LegalSection[]
 }
@@ -41,6 +42,7 @@ export const termsOfService: LegalDocument = {
   path: '/terms',
   title: 'Terms of Service',
   navLabel: 'Terms',
+  updated: '2026-12-03',
   intro: 'These terms explain how AYOS works and what we expect from customers and providers. Please read them before you create an account.',
   sections: [
     {
@@ -108,7 +110,16 @@ export const termsOfService: LegalDocument = {
         'AYOS does not collect payment for services. The customer and the provider agree on the price and how it is paid. Settle the price before work starts.',
         'Creating an account and sending requests is free for customers.',
         'Providers can serve up to 20 different customers with confirmed completed jobs for free. After that, new requests pause until the provider account is activated. Existing jobs, messages, and records stay available. If an activation fee applies, we will show the amount before you pay, and you submit your payment reference in the provider workspace for our team to review.',
-        'We may change fees in the future. We will tell providers before a change applies to them. Fees already paid are not refundable unless the law requires it or we made a mistake.',
+        'We may change fees in the future. We will tell providers before a change applies to them.',
+      ],
+    },
+    {
+      id: 'refunds',
+      title: 'Refunds',
+      summary: 'Job payments are between the customer and the provider. The activation fee is refunded only if the law requires it or we made a mistake.',
+      body: [
+        'Activation fees already paid are not refundable unless the law requires it or we made a mistake, such as charging you twice. To ask for a refund, email ' + email + ' from your account email with your payment reference.',
+        'AYOS never holds the money for a job, so we cannot refund it. Ask the provider first. If that does not work, you can open a dispute, as explained below.',
       ],
     },
     {
@@ -202,6 +213,7 @@ export const privacyPolicy: LegalDocument = {
   path: '/privacy',
   title: 'Privacy Policy',
   navLabel: 'Privacy',
+  updated: '2026-12-03',
   intro: 'This policy explains what personal data AYOS collects, why we need it, who can see it, and how you can control it. It follows the Data Privacy Act of 2012 (Republic Act No. 10173).',
   sections: [
     {
@@ -275,9 +287,16 @@ export const privacyPolicy: LegalDocument = {
         ] },
         'We use trusted service providers to run AYOS. They process data only on our instructions:',
         { list: [
-          'Google, for Google sign-in, reCAPTCHA, and web fonts.',
-          'Our hosting provider, for servers, the database, and file storage.',
-          'Our email provider, for verification, password reset, and notification emails.',
+          'Hostinger: the server that holds the website, the database, and uploaded files.',
+          'Backblaze: encrypted backup copies of the database and uploaded files.',
+          'Resend: sends verification, password reset, and notification emails.',
+          'ImprovMX: forwards emails you send to ' + email + '.',
+          'PayMongo: online payment of the provider activation fee. AYOS never sees your card or e-wallet details.',
+          'Google: Google sign-in, reCAPTCHA, and web fonts.',
+        ] },
+        'One more service checks new passwords against known leaks. It never gets your password, name, or email:',
+        { list: [
+          'Have I Been Pwned: gets only the first 5 characters of a scrambled (hashed) copy of the new password.',
         ] },
         'We may also disclose data when the law requires it, to protect someone’s safety, or as part of a merger or sale of AYOS, with notice to you.',
       ],
@@ -330,7 +349,13 @@ export const privacyPolicy: LegalDocument = {
       title: 'Cookies',
       summary: 'We use only the cookies needed to sign you in and keep forms secure.',
       body: [
-        'AYOS uses a session cookie to keep you signed in and a security cookie (XSRF-TOKEN) to protect forms. These are required for the site to work.',
+        'AYOS uses these cookies. They are required for the site to work:',
+        { list: [
+          'A session cookie while you use AYOS.',
+          'A "remember me" cookie that keeps you signed in on this device until you sign out.',
+          'A security cookie (XSRF-TOKEN) that protects forms.',
+        ] },
+        'Your browser also remembers that you closed the cookie notice and the address reminder. This stays on your device.',
         'Google reCAPTCHA may set its own cookies on forms that use it. We do not use advertising or analytics tracking cookies.',
       ],
     },

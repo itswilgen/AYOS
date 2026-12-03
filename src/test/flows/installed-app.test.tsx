@@ -37,7 +37,7 @@ describe('Opening the installed app', () => {
     openAyos(true)
 
     // The signed-in app shell (its Home links in the top and bottom navigation) appears; the login form never shows.
-    expect((await screen.findAllByRole('link', { name: 'Home' }, { timeout: 3000 })).length).toBeGreaterThan(0)
+    expect((await screen.findAllByRole('link', { name: 'Home' })).length).toBeGreaterThan(0)
     expect(screen.queryByRole('heading', { name: 'Good to see you again.' })).not.toBeInTheDocument()
   })
 
@@ -45,6 +45,6 @@ describe('Opening the installed app', () => {
     openedAs('browser tab')
     openAyos(false)
 
-    expect(await screen.findByRole('heading', { name: /The right help/i }, { timeout: 3000 })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /The right help/i })).toBeInTheDocument()
   })
 })

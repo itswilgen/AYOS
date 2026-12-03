@@ -783,6 +783,15 @@ button {
 .signup-shell .form-field label {
   margin-bottom: 5px;
 }
+/* The sign-up field only bots fill in: off the page, not `display: none`, which some bots skip. */
+.bot-trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
 .terms-row {
   margin-top: 2px;
 }

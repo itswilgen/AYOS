@@ -114,4 +114,17 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Timebox Duration
+    |--------------------------------------------------------------------------
+    |
+    | A failed sign-in and every "forgot password" answer take at least this many
+    | microseconds, so the time can't show whether an email has an account. It must
+    | be longer than one password hash on the live server.
+    |
+    */
+
+    'timebox_duration' => (int) env('AUTH_TIMEBOX_DURATION', 600000),
+
 ];

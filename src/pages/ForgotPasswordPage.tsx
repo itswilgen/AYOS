@@ -5,7 +5,7 @@ import ReCAPTCHA from 'react-google-recaptcha'
 import { ArrowRight, Mail } from 'lucide-react'
 import FormField from '../components/auth/FormField'
 import Button from '../components/ui/Button'
-import { authRequest } from '../lib/api/client'
+import { authRequest, validationErrors } from '../lib/api/client'
 
 export default function ForgotPasswordPage() {
   const recaptchaSiteKey = import.meta.env.VITE_RECAPTCHA_SITE_KEY?.trim()
@@ -53,7 +53,12 @@ export default function ForgotPasswordPage() {
       setMessage(
         'If an AYOS account uses that email, we’ll send a password reset link shortly.',
       )
-    } catch {
+    } catch (cause) {
+      const { captcha } = validationErrors(cause, ['captcha']).fields
+      if (captcha) {
+        setError(captcha)
+        return
+      }
       // Keep the response generic to avoid revealing registered email addresses.
       setMessage(
         'If an AYOS account uses that email, we’ll send a password reset link shortly.',

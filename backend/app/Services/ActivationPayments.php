@@ -4,7 +4,9 @@ namespace App\Services;
 
 use App\Models\User;
 use App\Notifications\ServiceUpdate;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Throwable;
@@ -31,8 +33,18 @@ class ActivationPayments
 
     /**
      * Returns the PayMongo checkout url for this provider, reusing an unpaid online checkout they already started.
+     * One at a time per provider: a double click waits for the first one and gets the same checkout, never a second.
      */
     public function startCheckout(object $profile, Request $request): string
+    {
+        try {
+            return Cache::lock('activation-checkout:'.$profile->id, 30)->block(10, fn (): string => $this->openCheckout($profile, $request));
+        } catch (LockTimeoutException) {
+            abort(409, 'Your payment page is still being prepared. Please try again in a moment.');
+        }
+    }
+
+    private function openCheckout(object $profile, Request $request): string
     {
         $fee = (int) $this->settings->get('lifetime_activation_fee', 0);
         abort_if($fee < 1, 409, 'Lifetime activation is not configured yet.');
@@ -114,6 +126,17 @@ class ActivationPayments
     }
 
     /**
+     * The only place that gives a provider lifetime access, whether they paid or an admin decided it.
+     * Call inside the transaction that records why.
+     */
+    public function grantLifetimeAccess(int $providerId, string $title, string $text): void
+    {
+        DB::table('provider_profiles')->where('id', $providerId)->update(['access_kind' => 'lifetime', 'updated_at' => now()]);
+        $this->workspace->notify($providerId, $title, $text, '/provider/access');
+        $this->emails->lifetimeAccessActive($providerId);
+    }
+
+    /**
      * Marks a pending payment confirmed and gives the provider lifetime access. Returns true when this call
      * confirmed it, false when it was already confirmed (so retries and duplicate webhooks do nothing).
      */
@@ -126,18 +149,14 @@ class ActivationPayments
                 return false;
             }
             abort_if($payment->status !== 'pending', 409, 'Only pending payments can be confirmed.');
-            DB::table('provider_profiles')->where('id', $payment->provider_profile_id)->update(['access_kind' => 'lifetime', 'updated_at' => now()]);
             DB::table('activation_payments')->where('id', $paymentId)->update(['status' => 'confirmed', 'admin_note' => $note,
                 'reviewed_by' => $adminId, 'reviewed_at' => $adminId ? now() : null, 'paid_at' => now(), 'updated_at' => now()]);
-            $this->workspace->notify((int) $payment->provider_profile_id, 'Lifetime access active', 'Your activation payment was confirmed. Thank you!', '/provider/access');
+            $this->grantLifetimeAccess((int) $payment->provider_profile_id, 'Lifetime access active', 'Your activation payment was confirmed. Thank you!');
             $this->audit->record('PAYMENT_CONFIRMED', $adminId, $request, ['payment_id' => $paymentId, 'provider_id' => (int) $payment->provider_profile_id,
                 'amount' => (int) $payment->amount, 'via' => $via]);
 
             return true;
         });
-        if ($confirmed) {
-            $this->emails->lifetimeAccessActive((int) DB::table('activation_payments')->where('id', $paymentId)->value('provider_profile_id'));
-        }
         if ($confirmed && $via === 'PayMongo') {
             $this->emailAdmins($paymentId, 'Provider activated through PayMongo', 'A provider paid the activation fee online and now has lifetime access.');
         }

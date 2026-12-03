@@ -4,19 +4,23 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Conversations;
+use App\Services\PhotoAllowance;
 use App\Services\PlatformSettings;
 use App\Services\ProviderDirectory;
 use App\Services\ProviderShops;
 use App\Services\ProviderWorkspace;
+use App\Services\PublicImageStore;
 use App\Services\ServiceEmails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 class CustomerServiceRequestController extends Controller
 {
-    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private ProviderDirectory $directory, private Conversations $conversations, private ServiceEmails $emails, private ProviderShops $shops) {}
+    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private ProviderDirectory $directory, private Conversations $conversations, private ServiceEmails $emails, private ProviderShops $shops, private PublicImageStore $images, private PhotoAllowance $allowance) {}
 
     public function providers(Request $request): JsonResponse
     {
@@ -145,7 +149,7 @@ class CustomerServiceRequestController extends Controller
             'category' => ['required', 'string', Rule::exists('service_categories', 'slug')],
             // Where the work is done. A shop visit never takes the client's address, even if the page sends one.
             'serviceMode' => ['nullable', Rule::in(['home', 'shop'])],
-            'serviceLocationId' => ['exclude_if:serviceMode,shop', 'required', 'integer', Rule::exists('service_locations', 'id')],
+            'serviceLocationId' => ['exclude_if:serviceMode,shop', 'required', 'integer'],
             'description' => ['required', 'string', 'min:10', 'max:1000'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'preferredAt' => ['required', 'date', 'after:now'],
@@ -158,34 +162,45 @@ class CustomerServiceRequestController extends Controller
         abort_if($mode === 'home' && ! $location, 404);
         $category = DB::table('service_categories')->where('slug', $data['category'])->where('is_active', true)->first();
         abort_unless($category, 422, 'This service is currently unavailable.');
-        $requestId = DB::transaction(function () use ($data, $mode, $location, $category, $userId): int {
-            $provider = DB::table('provider_profiles')->where('id', $data['providerId'])->lockForUpdate()->first();
-            abort_unless($provider && $provider->user_id !== $userId, 404);
-            abort_unless($this->workspace->canReceive($provider), 409, 'This provider is not receiving requests.');
-            $service = DB::table('provider_services')->where('provider_profile_id', $provider->id)->where('service_category_id', $category->id)->where('active', true)->first();
-            abort_unless($service, 422, 'This provider does not offer that service.');
-            abort_unless($mode === 'shop' ? $service->shop_visit : $service->home_service, 422,
-                $mode === 'shop' ? 'This provider does not take shop visits for that service.' : 'This provider does that service only at the shop.');
-            abort_unless($mode === 'shop' || DB::table('provider_service_areas')->where('provider_profile_id', $provider->id)->where('city_municipality_code', $location->city_municipality_code)
-                ->where('active', true)->where(fn ($q) => $q->whereNull('barangay_code')->orWhere('barangay_code', $location->barangay_code))->exists(), 422, 'This provider does not serve your selected location.');
-            // A repeat booking: the customer already had a finished job with this provider. Decided here from the
-            // job history (never from the client), so the count is right however the customer got to the form.
-            $repeatOf = DB::table('service_requests as r')->join('provider_jobs as j', 'j.service_request_id', '=', 'r.id')
-                ->where('r.customer_id', $userId)->where('r.provider_profile_id', $provider->id)->where('j.status', 'completed')
-                ->orderByDesc('j.completed_at')->orderByDesc('r.id')->value('r.id');
-            $id = DB::table('service_requests')->insertGetId([
-                'customer_id' => $userId, 'provider_profile_id' => $provider->id, 'repeat_of_request_id' => $repeatOf, 'service_category_id' => $category->id,
-                'service_mode' => $mode, 'service_location_id' => $location?->id, 'description' => trim($data['description']), 'notes' => trim($data['notes'] ?? ''),
-                'preferred_at' => $data['preferredAt'], 'status' => 'new', 'created_at' => now(), 'updated_at' => now(),
-            ]);
-            $this->workspace->notify($provider->id, 'New customer request', $mode === 'shop' ? 'A customer wants to visit your shop for '.$category->name.'.' : 'A customer requested '.$category->name.'.', '/provider/requests/'.$id);
-            $this->conversations->note($userId, $provider->id, 'Request #'.$id.' sent for '.$category->name.'.');
+        $photos = array_values($data['photos'] ?? []);
+        $this->allowance->ensureRoomFor(count($photos), $userId, 'photos');
+        $stored = [];
+        try {
+            // Re-saved, so the GPS position a phone adds never reaches the provider.
+            foreach ($photos as $photo) {
+                $stored[] = $this->images->store($photo, 'service-requests', 'photos', 1600, 1600, 'local');
+            }
+            $requestId = DB::transaction(function () use ($data, $mode, $location, $category, $userId, $stored): int {
+                $provider = DB::table('provider_profiles')->where('id', $data['providerId'])->lockForUpdate()->first();
+                abort_unless($provider && $provider->user_id !== $userId, 404);
+                abort_unless($this->workspace->canReceive($provider), 409, 'This provider is not receiving requests.');
+                $service = DB::table('provider_services')->where('provider_profile_id', $provider->id)->where('service_category_id', $category->id)->where('active', true)->first();
+                abort_unless($service, 422, 'This provider does not offer that service.');
+                abort_unless($mode === 'shop' ? $service->shop_visit : $service->home_service, 422,
+                    $mode === 'shop' ? 'This provider does not take shop visits for that service.' : 'This provider does that service only at the shop.');
+                abort_unless($mode === 'shop' || DB::table('provider_service_areas')->where('provider_profile_id', $provider->id)->where('city_municipality_code', $location->city_municipality_code)
+                    ->where('active', true)->where(fn ($q) => $q->whereNull('barangay_code')->orWhere('barangay_code', $location->barangay_code))->exists(), 422, 'This provider does not serve your selected location.');
+                // A repeat booking: the customer already had a finished job with this provider. Decided here from the
+                // job history (never from the client), so the count is right however the customer got to the form.
+                $repeatOf = DB::table('service_requests as r')->join('provider_jobs as j', 'j.service_request_id', '=', 'r.id')
+                    ->where('r.customer_id', $userId)->where('r.provider_profile_id', $provider->id)->where('j.status', 'completed')
+                    ->orderByDesc('j.completed_at')->orderByDesc('r.id')->value('r.id');
+                $id = DB::table('service_requests')->insertGetId([
+                    'customer_id' => $userId, 'provider_profile_id' => $provider->id, 'repeat_of_request_id' => $repeatOf, 'service_category_id' => $category->id,
+                    'service_mode' => $mode, 'service_location_id' => $location?->id, 'description' => trim($data['description']), 'notes' => trim($data['notes'] ?? ''),
+                    'preferred_at' => $data['preferredAt'], 'status' => 'new', 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $this->workspace->notify($provider->id, 'New customer request', $mode === 'shop' ? 'A customer wants to visit your shop for '.$category->name.'.' : 'A customer requested '.$category->name.'.', '/provider/requests/'.$id);
+                foreach ($stored as $path) {
+                    DB::table('service_request_photos')->insert(['service_request_id' => $id, 'image_path' => $path, 'created_at' => now(), 'updated_at' => now()]);
+                }
+                $this->conversations->note($userId, $provider->id, 'Request #'.$id.' sent for '.$category->name.'.');
 
-            return $id;
-        });
-        foreach ($data['photos'] ?? [] as $photo) {
-            $path = $photo->store('service-requests/'.$requestId, 'local');
-            DB::table('service_request_photos')->insert(['service_request_id' => $requestId, 'image_path' => $path, 'created_at' => now(), 'updated_at' => now()]);
+                return $id;
+            });
+        } catch (Throwable $exception) {
+            Storage::disk('local')->delete($stored);
+            throw $exception;
         }
         $this->emails->newRequest($requestId);
 

@@ -17,14 +17,27 @@ class PublicImageStore
 {
     private const QUALITY = 82;
 
+    /** A picture takes 4 bytes of memory per pixel once opened. This fits PHP's 256 MB limit and any phone photo under 5 MB. */
+    private const MAX_PIXELS = 45_000_000;
+
     public function store(UploadedFile $file, string $directory, string $field, int $maxWidth = 1600, int $maxHeight = 2000, string $disk = 'public'): string
     {
+        // Read the size from the file's header first: a tiny file can claim a picture big enough to crash PHP.
+        [$width, $height] = @getimagesize($file->getRealPath()) ?: [0, 0];
+        if ($width * $height > self::MAX_PIXELS) {
+            throw ValidationException::withMessages([$field => 'This image is too large. Choose one under 45 megapixels.']);
+        }
+
         $image = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
         if (! $image instanceof GdImage) {
             throw ValidationException::withMessages([$field => 'This image could not be read. Try a JPEG, PNG, or WebP file.']);
         }
 
-        $image = $this->scaled($this->upright($image, $file), $maxWidth, $maxHeight);
+        // Shrink before turning: turning makes a second copy, which a full-size photo has no memory for.
+        $angle = $this->angle($file);
+        $sideways = in_array($angle, [90, 270], true);
+        $image = $this->scaled($image, $sideways ? $maxHeight : $maxWidth, $sideways ? $maxWidth : $maxHeight);
+        $image = $angle ? imagerotate($image, $angle, 0) : $image;
         ob_start();
         imagewebp($image, null, self::QUALITY);
         $encoded = (string) ob_get_clean();
@@ -38,20 +51,19 @@ class PublicImageStore
     /**
      * Phones store portrait shots sideways and rely on the EXIF orientation tag, which re-encoding drops.
      */
-    private function upright(GdImage $image, UploadedFile $file): GdImage
+    private function angle(UploadedFile $file): int
     {
         if ($file->getMimeType() !== 'image/jpeg' || ! function_exists('exif_read_data')) {
-            return $image;
+            return 0;
         }
         $orientation = (int) (@exif_read_data($file->getRealPath())['Orientation'] ?? 1);
-        $angle = match ($orientation) {
+
+        return match ($orientation) {
             3 => 180,
             6 => 270,
             8 => 90,
             default => 0,
         };
-
-        return $angle ? imagerotate($image, $angle, 0) : $image;
     }
 
     private function scaled(GdImage $image, int $maxWidth, int $maxHeight): GdImage

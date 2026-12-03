@@ -20,7 +20,7 @@ class ChangeOwnPasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'password' => ['required', 'string', Password::min(12), 'confirmed', function (string $attribute, mixed $value, Closure $fail): void {
+            'password' => ['required', 'string', Password::min(12)->uncompromised(), 'confirmed', function (string $attribute, mixed $value, Closure $fail): void {
                 if (is_string($value) && Hash::check($value, $this->user()->password)) {
                     $fail('Choose a new password that is different from your current one.');
                 }

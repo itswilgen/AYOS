@@ -52,6 +52,23 @@ class AdminController extends Controller
             ->exists();
     }
 
+    /** Reviewing providers doesn't need their email, so only staff who may see users (users.view) get it. */
+    private function withoutPrivateEmail(object $provider, Request $request): object
+    {
+        if (! $request->user()->hasAdminPermission('users.view')) {
+            $provider->email = null;
+        }
+
+        return $provider;
+    }
+
+    private function canReportRequest(int $userId, int $requestId): bool
+    {
+        return DB::table('service_requests as r')->join('provider_profiles as p', 'p.id', '=', 'r.provider_profile_id')->where('r.id', $requestId)
+            ->where(fn ($query) => $query->where('r.customer_id', $userId)->orWhere('p.user_id', $userId))
+            ->exists();
+    }
+
     public function overview(): JsonResponse
     {
         $trialQuota = (int) $this->settings->get('free_successful_client_quota', 10);
@@ -138,13 +155,15 @@ class AdminController extends Controller
         }
         if (filled($request->query('q'))) {
             $term = '%'.mb_strtolower(trim((string) $request->query('q'))).'%';
-            $query->where(fn ($builder) => $builder->whereRaw('LOWER(p.display_name) LIKE ?', [$term])->orWhereRaw('LOWER(u.name) LIKE ?', [$term])->orWhereRaw('LOWER(u.email) LIKE ?', [$term]));
+            $query->where(fn ($builder) => $builder->whereRaw('LOWER(p.display_name) LIKE ?', [$term])->orWhereRaw('LOWER(u.name) LIKE ?', [$term])
+                ->when($request->user()->hasAdminPermission('users.view'), fn ($visible) => $visible->orWhereRaw('LOWER(u.email) LIKE ?', [$term])));
         }
 
-        return response()->json($query->orderByDesc('p.created_at')->paginate($this->pageSize($request)));
+        return response()->json($query->orderByDesc('p.created_at')->paginate($this->pageSize($request))
+            ->through(fn (object $provider): object => $this->withoutPrivateEmail($provider, $request)));
     }
 
-    public function providerDetails(int $providerId): JsonResponse
+    public function providerDetails(Request $request, int $providerId): JsonResponse
     {
         $provider = DB::table('provider_profiles as p')->join('users as u', 'u.id', '=', 'p.user_id')->where('p.id', $providerId)
             ->select('p.*', 'u.name as owner_name', 'u.email', 'u.status as account_status', 'u.email_verified_at')->first();
@@ -161,7 +180,7 @@ class AdminController extends Controller
             ->selectRaw('COUNT(*) as total, SUM(CASE WHEN status = ? THEN 1 ELSE 0 END) as completed, COUNT(DISTINCT CASE WHEN status = ? THEN customer_id END) as successful_clients', ['completed', 'completed'])->first();
 
         return response()->json(['data' => [
-            'provider' => $provider, 'services' => $services, 'areas' => $areas, 'documents' => $documents,
+            'provider' => $this->withoutPrivateEmail($provider, $request), 'services' => $services, 'areas' => $areas, 'documents' => $documents,
             'stats' => ['jobs' => (int) ($stats->total ?? 0), 'completed' => (int) ($stats->completed ?? 0), 'successfulClients' => (int) ($stats->successful_clients ?? 0)],
             'quota' => (int) $this->settings->get('free_successful_client_quota', 10),
         ]]);
@@ -216,7 +235,8 @@ class AdminController extends Controller
             $query->where(fn ($builder) => $builder->whereRaw('LOWER(p.display_name) LIKE ?', [$term])->orWhereRaw('LOWER(u.name) LIKE ?', [$term]));
         }
 
-        return response()->json($query->orderBy('p.display_name')->paginate($this->pageSize($request)));
+        return response()->json($query->orderBy('p.display_name')->paginate($this->pageSize($request))
+            ->through(fn (object $provider): object => $this->withoutPrivateEmail($provider, $request)));
     }
 
     public function setProviderStatus(SetProviderStatusRequest $request, int $providerId): JsonResponse
@@ -237,18 +257,15 @@ class AdminController extends Controller
         return response()->json(['id' => $providerId, 'status' => $status]);
     }
 
-    public function activateProvider(Request $request, int $providerId): JsonResponse
+    public function activateProvider(Request $request, int $providerId, ActivationPayments $payments): JsonResponse
     {
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
-        DB::transaction(function () use ($providerId, $request, $data): void {
+        DB::transaction(function () use ($providerId, $request, $data, $payments): void {
             $provider = DB::table('provider_profiles')->where('id', $providerId)->lockForUpdate()->first();
             abort_unless($provider && $provider->status === 'approved', 404);
-            DB::table('provider_profiles')->where('id', $provider->id)->update(['access_kind' => 'lifetime', 'updated_at' => now()]);
-            $this->workspace->notify((int) $provider->id, 'Lifetime provider access activated', 'AYOS has activated lifetime provider access for your account.', '/provider/access');
+            $payments->grantLifetimeAccess((int) $provider->id, 'Lifetime provider access activated', 'AYOS has activated lifetime provider access for your account.');
             $this->audit->record('PROVIDER_LIFETIME_ACCESS_GRANTED', $request->user()->id, $request, ['provider_id' => (int) $provider->id, 'reason' => $data['reason']]);
         });
-
-        $this->emails->lifetimeAccessActive($providerId);
 
         return response()->json(['id' => $providerId, 'accessKind' => 'lifetime']);
     }
@@ -479,8 +496,12 @@ class AdminController extends Controller
         ]);
         $targetTable = ['provider' => 'provider_profiles', 'service' => 'provider_services', 'portfolio' => 'provider_portfolio_items', 'review' => 'provider_reviews', 'request' => 'service_requests', 'message' => 'conversation_messages'][$data['target_type']];
         abort_unless(DB::table($targetTable)->where('id', $data['target_id'])->exists(), 404);
+        // Messages and requests are private: only the people in them can report them, so ids reveal nothing.
         if ($data['target_type'] === 'message') {
             abort_unless($this->canReportMessage($request->user()->id, $data['target_id']), 404);
+        }
+        if ($data['target_type'] === 'request') {
+            abort_unless($this->canReportRequest($request->user()->id, $data['target_id']), 404);
         }
         $id = DB::table('content_reports')->insertGetId([...$data, 'reporter_id' => $request->user()->id, 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
 

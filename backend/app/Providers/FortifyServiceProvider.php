@@ -2,12 +2,11 @@
 
 namespace App\Providers;
 
-use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\VerifyRecaptcha;
+use App\Http\Responses\GenericPasswordResetFailedResponse;
 use App\Http\Responses\GenericPasswordResetLinkResponse;
 use App\Http\Responses\JsonLoginResponse;
-use App\Http\Responses\JsonRegisterResponse;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -19,8 +18,8 @@ use Laravel\Fortify\Actions\EnsureLoginIsNotThrottled;
 use Laravel\Fortify\Actions\PrepareAuthenticatedSession;
 use Laravel\Fortify\Actions\RedirectIfTwoFactorAuthenticatable;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\FailedPasswordResetResponse;
 use Laravel\Fortify\Contracts\LoginResponse;
-use Laravel\Fortify\Contracts\RegisterResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 
@@ -36,9 +35,9 @@ class FortifyServiceProvider extends ServiceProvider
             JsonLoginResponse::class
         );
 
-        $this->app->singleton(
-            RegisterResponse::class,
-            JsonRegisterResponse::class
+        $this->app->bind(
+            FailedPasswordResetResponse::class,
+            GenericPasswordResetFailedResponse::class
         );
 
         $this->app->bind(
@@ -57,8 +56,6 @@ class FortifyServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        Fortify::createUsersUsing(CreateNewUser::class);
-
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
 
         Fortify::redirectUserForTwoFactorAuthenticationUsing(
@@ -90,13 +87,18 @@ class FortifyServiceProvider extends ServiceProvider
          * Limit login attempts.
          */
         RateLimiter::for('login', function (Request $request) {
+            $email = $request->input(Fortify::username());
             $throttleKey = Str::transliterate(
-                Str::lower($request->input(Fortify::username()))
+                Str::lower(is_string($email) ? $email : '')
                 . '|'
                 . $request->ip()
             );
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // Per email and address, plus per address, so one computer can't try one password on many emails.
+            return [
+                Limit::perMinute(5)->by($throttleKey),
+                Limit::perMinute(30)->by('login-ip:' . $request->ip()),
+            ];
         });
 
         /*

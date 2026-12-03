@@ -9,7 +9,7 @@ What runs on the server (`compose.prod.yaml`):
 |---|---|
 | `web` (Caddy) | HTTPS certificate, the React app, sends requests to the right place, and **load-balances** between the two PHP containers. The only one open to the internet (ports 80 and 443). |
 | `backend`, `backend-2` (PHP-FPM) | Two identical copies of the Laravel API (sign-in, uploads). If one crashes or is restarting, Caddy sends everyone to the other. |
-| `redis` | Cache, sessions and rate-limit counters, shared by both PHP containers (so you stay signed in whichever one answers). Saved to disk. |
+| `redis` | Cache and rate-limit counters, shared by both PHP containers. Saved to disk. Sign-in sessions are in PostgreSQL. |
 | `reverb` | Live chat sockets, and the live signals for notifications |
 | `scheduler` | Timed jobs: the providers' visit reminders (7 AM Manila, checked every 5 minutes) |
 | `postgres` | The database |
@@ -148,7 +148,7 @@ Sign up → verify email → sign in → add an address → search a service →
 | Read the logs | `docker compose -f compose.prod.yaml logs --tail=100 backend backend-2` (or `web`, `reverb`, `redis`, `postgres`) |
 | Laravel command | `docker compose -f compose.prod.yaml exec backend php artisan <command>` |
 | Restart one part | `docker compose -f compose.prod.yaml restart backend` (then `backend-2`, one at a time, so the site stays up) |
-| Clear the cache | `docker compose -f compose.prod.yaml exec backend php artisan cache:clear` (clears cached data and rate-limit counters; nobody is signed out, sessions live in another Redis database) |
+| Clear the cache | `docker compose -f compose.prod.yaml exec backend php artisan cache:clear` (clears cached data and rate-limit counters; nobody is signed out, sessions live in PostgreSQL) |
 | Disk space | `df -h` and `docker system df` |
 
 ## If something goes wrong
