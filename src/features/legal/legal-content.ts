@@ -6,11 +6,13 @@
  * data protection officer) and replace the draft notice in LegalPage.
  */
 
+import { CONTACT_EMAIL } from '../../lib/contact'
+
 export const LEGAL_META = {
   status: 'draft' as 'draft' | 'final',
   version: 'Draft 1',
   updated: '2026-11-18',
-  contactEmail: 'hello@ayos.ph',
+  contactEmail: CONTACT_EMAIL,
 }
 
 export type LegalBlock = string | { list: string[] }

@@ -964,6 +964,11 @@ button {
     min-height: 50px;
     justify-content: center;
   }
+  /* The link colours above are for the plain links; this button stays white on orange, hover included. */
+  .mobile-nav-actions > a.button,
+  .mobile-nav-actions > a.button svg {
+    color: white;
+  }
   .mobile-nav-signoff {
     margin: auto 0 0;
     padding-top: 46px;

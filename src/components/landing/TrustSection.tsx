@@ -1,4 +1,5 @@
 import { ArrowUpRight, BadgeCheck, ClipboardCheck, LockKeyhole, MessageSquareText } from 'lucide-react'
+import { CONTACT_EMAIL } from '../../lib/contact'
 
 const safeguards = [
   {
@@ -30,7 +31,7 @@ export default function TrustSection() {
         <p className="lp-kicker">Good work starts with trust</p>
         <h2 id="trust-title" className="lp-title">Know who you’re <em>inviting in.</em></h2>
         <p className="lp-lede">When someone comes to your home, you deserve more than a phone number. Here’s how AYOS keeps every job accountable.</p>
-        <a className="lp-trust-contact" href="mailto:hello@ayos.ph">Questions about safety? hello@ayos.ph <ArrowUpRight size={16} aria-hidden="true" /></a>
+        <a className="lp-trust-contact" href={`mailto:${CONTACT_EMAIL}`}>Questions about safety? {CONTACT_EMAIL} <ArrowUpRight size={16} aria-hidden="true" /></a>
       </div>
       <ul className="lp-trust-list">
         {safeguards.map(({ icon: Icon, title, text }) => <li className="lp-trust-item" key={title}>

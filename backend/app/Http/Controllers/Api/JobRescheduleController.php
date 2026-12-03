@@ -23,6 +23,7 @@ class JobRescheduleController extends Controller
         $this->ownCustomerJob($request, $jobId);
         $data = $this->validated($request);
         $this->reschedules->propose($jobId, 'customer', $request->user()->id, $data['proposedAt'], $data['reason'] ?? null);
+        $this->emails->newTimeRequested($jobId, 'customer');
 
         return response()->json(['status' => 'requested'], 201);
     }
@@ -40,6 +41,7 @@ class JobRescheduleController extends Controller
         $this->ownProviderJob($request, $jobId);
         $data = $this->validated($request);
         $this->reschedules->propose($jobId, 'provider', $request->user()->id, $data['proposedAt'], $data['reason'] ?? null);
+        $this->emails->newTimeRequested($jobId, 'provider');
 
         return response()->json($this->workspace->data($request->user()->id), 201);
     }
@@ -55,10 +57,8 @@ class JobRescheduleController extends Controller
     private function finish(int $jobId, string $side, string $answer): void
     {
         abort_unless(in_array($answer, ['accept', 'decline', 'withdraw'], true), 404);
-        if ($this->reschedules->answer($jobId, $side, $answer)) {
-            // The customer gets the same "Visit scheduled" email, now with the new time.
-            $this->emails->visitScheduled($jobId);
-        }
+        $this->reschedules->answer($jobId, $side, $answer);
+        $this->emails->newTimeAnswered($jobId, $side, $answer);
     }
 
     /** @return array{proposedAt: string, reason?: string|null} */

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\ServiceEmails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -126,7 +127,7 @@ class GoogleAuthController extends Controller
         return response()->json(['name' => $profile['name'], 'email' => $profile['email']]);
     }
 
-    public function complete(Request $request): JsonResponse
+    public function complete(Request $request, ServiceEmails $emails): JsonResponse
     {
         $profile = $request->session()->get('google.pending_profile');
         abort_unless(is_array($profile), 410, 'This Google sign-up has expired. Start again to continue.');
@@ -153,6 +154,8 @@ class GoogleAuthController extends Controller
             'email_verified_at' => now(),
             'terms_accepted_at' => now(),
         ])->save();
+
+        $emails->welcome($user);
 
         $request->session()->forget('google.pending_profile');
         Auth::login($user);
