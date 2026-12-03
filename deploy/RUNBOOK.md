@@ -64,7 +64,7 @@ sudo usermod -aG docker ayos     # then log out and back in
 
 Do these before the first deploy, so the settings are ready:
 
-- **Brevo:** add and verify the domain ayosofficial.com. Brevo shows DNS records (SPF, DKIM, DMARC): add each one where you manage the domain's DNS. Then create an **SMTP key** (SMTP & API → SMTP).
+- **Resend:** add and verify the domain ayosofficial.com. Resend shows DNS records (in December 2026: a DKIM TXT, two CNAMEs named `rsend` and `send`, and a DMARC TXT): copy each one exactly as shown, where you manage the domain's DNS. Leave "Enable Receiving" off. Then create an **API key** with "Sending access" for that domain only (API Keys); it is the SMTP password. The free plan sends 100 emails a day: watch it as users grow.
 - **reCAPTCHA** (Google admin console): add `ayosofficial.com` to the key's domains.
 - **Google sign-in** (Google Cloud console → Credentials → your OAuth client): add the redirect URI `https://ayosofficial.com/auth/google/callback`.
 - **Backblaze B2:** create a **private** bucket (for example `ayos-backups`), then an application key limited to that bucket only.
@@ -99,7 +99,7 @@ Then deploy:
 
 It builds, runs the database migrations, starts everything and waits until `https://ayosofficial.com/up` answers. The first HTTPS certificate takes up to a minute.
 
-**First admin:** open https://ayosofficial.com on your phone, sign up with your own email, and click the verification link in the email (this also proves Brevo works). Then:
+**First admin:** open https://ayosofficial.com on your phone, sign up with your own email, and click the verification link in the email (this also proves Resend works). Then:
 
 ```bash
 docker compose -f compose.prod.yaml exec backend php artisan ayos:admin-create you@example.com
@@ -142,7 +142,8 @@ Sign up → verify email → sign in → add an address → search a service →
 
 | Task | Command |
 |---|---|
-| Deploy the latest `main` | `./deploy/deploy.sh` |
+| **Ship a finished change, from your Mac** | `npm run ship -- "What changed"` in `~/AYOS`: checks, commits, pushes, opens the pull request page, waits for your merge and green CI, then deploys. Stopped halfway? `npm run ship` continues. |
+| Deploy the latest `main`, on the server | `./deploy/deploy.sh` |
 | See what's running | `docker compose -f compose.prod.yaml ps` |
 | Read the logs | `docker compose -f compose.prod.yaml logs --tail=100 backend backend-2` (or `web`, `reverb`, `redis`, `postgres`) |
 | Laravel command | `docker compose -f compose.prod.yaml exec backend php artisan <command>` |
@@ -154,6 +155,6 @@ Sign up → verify email → sign in → add an address → search a service →
 
 - **Site down:** `docker compose -f compose.prod.yaml ps` — anything not "running"? Read its logs. `./deploy/deploy.sh --no-pull` rebuilds and restarts everything.
 - **No HTTPS certificate:** check DNS points at this server (`dig +short ayosofficial.com`), that ports 80 and 443 are open (`sudo ufw status`), then `docker compose -f compose.prod.yaml logs web`.
-- **Emails not arriving:** check spam; check Brevo's logs; check the SPF/DKIM records in Brevo show as verified.
+- **Emails not arriving:** check spam; check Resend's Emails page (and that the 100-a-day free limit isn't used up); check the domain shows as verified in Resend.
 - **Live chat not live:** chat still works (it falls back to checking every few seconds). Check `docker compose -f compose.prod.yaml logs reverb`.
 - **Bad deploy:** `git log --oneline -5`, then `git checkout <previous commit>` and `./deploy/deploy.sh --no-pull`. Database migrations are not undone automatically; if a migration was the problem, restore the night's backup (ask for help first).

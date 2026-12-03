@@ -11,6 +11,7 @@
     "lint": "eslint src --max-warnings=0",
     "test": "vitest run",
     "test:watch": "vitest",
+    "ship": "./scripts/ship.sh",
     "agent:frontend": "./.claude/launch-agent.sh frontend",
     "agent:backend": "./.claude/launch-agent.sh backend",
     "agent:team": "./.claude/launch-agent.sh team"

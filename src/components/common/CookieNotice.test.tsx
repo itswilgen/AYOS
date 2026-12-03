@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -104,6 +104,48 @@ describe('Cookie notice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Got it' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // Cookie-blocking lists (Brave, ad blockers) hide elements by class name. EasyList Cookie has a rule for
+  // `.cookie-notice-inner`, which left a dimmed page that nobody could click.
+  it.each(['.cookie-notice-layer', '.cookie-notice', '.cookie-notice-inner'])(
+    'never leaves the page blocked when the browser hides %s',
+    (selector) => {
+      const blocker = document.createElement('style')
+      blocker.textContent = `${selector} { display: none !important }`
+      document.head.append(blocker)
+      try {
+        visit('/')
+
+        expect(root).not.toHaveAttribute('inert')
+        expect(document.body).not.toHaveClass('cookie-notice-open')
+        expect(document.querySelector('.cookie-notice-layer')).toBeNull()
+        // Nobody read it, so it isn't remembered as seen.
+        expect(window.localStorage.getItem(COOKIE_NOTICE_KEY)).toBeNull()
+      } finally {
+        blocker.remove()
+      }
+    },
+  )
+
+  it('frees the page when a blocker hides the notice a moment after it opened', () => {
+    let resized = () => {}
+    vi.stubGlobal('ResizeObserver', class { constructor(callback: () => void) { resized = callback } observe() {} disconnect() {} })
+    const blocker = document.createElement('style')
+    try {
+      visit('/')
+      expect(root).toHaveAttribute('inert')
+
+      blocker.textContent = '.cookie-notice-inner { display: none !important }'
+      document.head.append(blocker)
+      act(() => resized())
+
+      expect(root).not.toHaveAttribute('inert')
+      expect(document.querySelector('.cookie-notice-layer')).toBeNull()
+    } finally {
+      blocker.remove()
+      vi.unstubAllGlobals()
+    }
   })
 
   it('is part of the real app, on the landing page before anything else', async () => {
