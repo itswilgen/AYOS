@@ -18,7 +18,7 @@ What runs on the server (`compose.prod.yaml`):
 
 ## Part 1 — Buy and point (you, in browsers)
 
-1. **Buy the VPS** in Hostinger: a KVM plan with at least 2 GB RAM (4 GB is comfortable), **Ubuntu 24.04 LTS**, in the data center nearest the Philippines. During setup, add your SSH public key (on your Mac: `cat ~/.ssh/id_ed25519.pub`; create one with `ssh-keygen -t ed25519` if it says "No such file").
+1. **Buy the VPS** in Hostinger: a KVM plan with **4 GB RAM** (the server also builds the images and runs two PHP containers; 2 GB can run out while building), **Ubuntu 24.04 LTS**, in the data center nearest the Philippines. During setup, add your SSH public key (on your Mac: `cat ~/.ssh/id_ed25519.pub`; create one with `ssh-keygen -t ed25519` if it says "No such file").
 2. **Point the domain** at the server, where you bought ayosofficial.com (DNS settings):
    - `A` record, name `@`, value = the VPS IP address
    - `A` record, name `www`, value = the same IP
@@ -37,9 +37,11 @@ rsync --archive --chown=ayos:ayos ~/.ssh /home/ayos   # your SSH key works for t
 From your Mac, check `ssh ayos@<IP>` works **before** the next step. Then, as `ayos`:
 
 ```bash
-# Only SSH keys, and no root login.
-sudo sed -i 's/^#\?PasswordAuthentication .*/PasswordAuthentication no/; s/^#\?PermitRootLogin .*/PermitRootLogin no/' /etc/ssh/sshd_config
-sudo systemctl restart ssh
+# Only SSH keys, and no root login. Keep this window open until `ssh ayos@<IP>` works in a second one.
+# In its own file that is read first: on Ubuntu 24.04 the first value wins, and cloud-init may add a file that allows passwords.
+printf 'PasswordAuthentication no\nPermitRootLogin no\n' | sudo tee /etc/ssh/sshd_config.d/00-ayos.conf
+sudo sshd -t && sudo systemctl restart ssh
+sudo sshd -T | grep -E '^(passwordauthentication|permitrootlogin)'   # both must say "no"
 
 # Firewall: SSH, HTTP, HTTPS only.
 sudo ufw allow OpenSSH && sudo ufw allow 80,443/tcp && sudo ufw allow 443/udp && sudo ufw enable
