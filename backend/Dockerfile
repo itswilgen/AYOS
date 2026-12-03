@@ -1,6 +1,6 @@
 FROM composer:2 AS composer-bin
 
-FROM php:8.4-cli-bookworm
+FROM php:8.6-cli-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
