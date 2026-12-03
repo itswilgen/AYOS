@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
@@ -30,11 +30,23 @@ function rememberSeen(): void {
   }
 }
 
+/** True when the browser hides the element or anything around it (an ad or cookie blocker's rule, for example). */
+function isHidden(element: HTMLElement | null): boolean {
+  for (let node = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node)
+    if (style.display === 'none' || style.visibility === 'hidden') return true
+  }
+  return false
+}
+
 /**
  * First-visit cookie notice. AYOS only uses cookies it needs to work (sign-in session, form security, and
  * Google reCAPTCHA's own on sign-in and sign-up), so this is a notice with one "Got it", not a consent
  * choice: there is nothing optional to switch off. Until it's acknowledged, the page behind it can't be
  * clicked, focused or read by a screen reader (the app root is made `inert`).
+ *
+ * Cookie blockers (Brave, EasyList Cookie) hide notices by class name. If "Got it" can't be seen, the notice
+ * closes itself, so nobody is left with a dimmed page they can't click.
  */
 export default function CookieNotice() {
   const [open, setOpen] = useState(() => !alreadySeen())
@@ -42,6 +54,17 @@ export default function CookieNotice() {
   const reading = POLICY_PAGES.includes(pathname)
   const sheet = useRef<HTMLDivElement>(null)
   const gotIt = useRef<HTMLButtonElement>(null)
+
+  // Before the blocking effect below, so a hidden notice never locks the page. A blocker may also act a moment
+  // after the notice opens; hiding it changes its size, which the observer sees.
+  useLayoutEffect(() => {
+    if (!open) return
+    const closeIfHidden = () => { if (isHidden(gotIt.current)) setOpen(false) }
+    closeIfHidden()
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(closeIfHidden)
+    if (sheet.current) observer?.observe(sheet.current)
+    return () => observer?.disconnect()
+  }, [open, reading])
 
   useEffect(() => {
     if (!open || reading) return
