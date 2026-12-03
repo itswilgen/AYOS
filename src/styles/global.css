@@ -853,7 +853,7 @@ button {
     overflow: hidden;
     visibility: hidden;
     pointer-events: none;
-    transition: visibility 0s linear 320ms;
+    transition: visibility 0s linear 350ms;
   }
   .mobile-nav-layer.open {
     visibility: visible;
@@ -870,7 +870,7 @@ button {
     background: rgb(6 30 46 / 58%);
     opacity: 0;
     backdrop-filter: blur(3px);
-    transition: opacity 260ms ease;
+    transition: opacity 350ms ease;
     cursor: pointer;
   }
   .mobile-nav-layer.open .mobile-nav-backdrop {
@@ -879,18 +879,20 @@ button {
   .mobile-nav {
     position: absolute;
     inset: 0 0 0 auto;
-    width: min(88vw, 390px);
+    width: 60%;
+    /* Keeps the longest link on one line on phones narrower than 360px. */
+    min-width: 216px;
     height: 100%;
     height: 100dvh;
     display: flex;
     flex-direction: column;
     overflow-y: auto;
-    padding: calc(25px + env(safe-area-inset-top)) 27px
+    padding: calc(25px + env(safe-area-inset-top)) 20px
       calc(24px + env(safe-area-inset-bottom));
     background: #fff;
     box-shadow: -22px 0 60px rgb(8 38 55 / 18%);
     transform: translateX(101%);
-    transition: transform 320ms cubic-bezier(0.2, 0.75, 0.2, 1);
+    transition: transform 350ms cubic-bezier(0.2, 0.75, 0.2, 1);
   }
   .mobile-nav-layer.open .mobile-nav {
     transform: translateX(0);
@@ -899,6 +901,9 @@ button {
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+  .mobile-nav-head .brand-logo {
+    width: 112px;
   }
   .mobile-nav-close {
     width: 44px;
@@ -963,6 +968,9 @@ button {
   .mobile-nav-actions .button {
     min-height: 50px;
     justify-content: center;
+    gap: 8px;
+    padding-inline: 8px;
+    white-space: nowrap;
   }
   /* The link colours above are for the plain links; this button stays white on orange, hover included. */
   .mobile-nav-actions > a.button,
@@ -976,6 +984,7 @@ button {
     font-size: 0.82rem;
   }
   .mobile-nav-signoff span {
+    white-space: nowrap;
     color: var(--ayos-sky-deep);
     font-weight: 700;
   }

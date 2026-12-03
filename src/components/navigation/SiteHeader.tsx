@@ -21,7 +21,8 @@ export default function SiteHeader() {
     if (!menuOpen) return
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    closeButtonRef.current?.focus()
+    // The button is still off screen here: scrolling to it would make the menu jump instead of slide.
+    closeButtonRef.current?.focus({ preventScroll: true })
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setMenuOpen(false)
