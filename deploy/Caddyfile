@@ -15,6 +15,9 @@
 # first version did, made Caddy skip a container that had already come back: the 502 our failover test
 # caught.) The visitor's IP still reaches Laravel (REMOTE_ADDR), so rate limits count per person.
 (laravel) {
+	# Answers for one person (and sign-in pages) are never kept by the browser or anything in between.
+	# The ">" sets it after Laravel has answered, so this is the value that counts.
+	header >Cache-Control "private, no-store"
 	rewrite * /index.php?{query}
 	reverse_proxy backend:9000 backend-2:9000 {
 		lb_policy least_conn
@@ -50,6 +53,10 @@ www.{$DOMAIN} {
 		X-Frame-Options "DENY"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		# What a page may load and where it may send data. Outside AYOS itself: Google reCAPTCHA and Google Fonts.
+		# The sha256 value is the one script inside public/offline.html (src/test/production-settings.test.js
+		# fails if that script changes). Styles need 'unsafe-inline': React sets some sizes and positions that way.
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'sha256-lGcOHihOdztdoh7da0mEJWHjjcPXXzUmcnWGgSekP0M=' https://www.google.com/recaptcha/ https://www.gstatic.com/recaptcha/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss://{$DOMAIN} https://www.google.com/recaptcha/; frame-src https://www.google.com/recaptcha/ https://recaptcha.google.com/recaptcha/; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		-Server
 	}
 
@@ -89,19 +96,43 @@ www.{$DOMAIN} {
 	# index.html must never be cached, or people would keep an old version after a deploy.
 	handle {
 		root * /srv/app
-		@hashed path /assets/*
-		header @hashed Cache-Control "public, max-age=31536000, immutable"
-		@page not path /assets/*
-		header @page Cache-Control "no-cache"
-		# The installable-app manifest, typed explicitly (the alpine image may not know .webmanifest).
-		@manifest path /site.webmanifest
-		header @manifest Content-Type "application/manifest+json"
-		try_files {path} /index.html
-		file_server
+		# Scanners ask for files like /.env, /.git/config or /backup.zip. None exist here, but without this the
+		# React page answered "200 OK". /.well-known holds security.txt, so it stays open.
+		@private {
+			path_regexp (?i)(/\.|\.(env|sql|dump|bak|old|orig|swp|zip|tar|t?gz|7z|rar|log|ini|ya?ml|php|sh|map)$)
+			not path /.well-known/*
+		}
+		handle @private {
+			respond "Not found" 404
+		}
+		handle {
+			@hashed path /assets/*
+			header @hashed Cache-Control "public, max-age=31536000, immutable"
+			@page not path /assets/*
+			header @page Cache-Control "no-cache"
+			# The installable-app manifest, typed explicitly (the alpine image may not know .webmanifest).
+			@manifest path /site.webmanifest
+			header @manifest Content-Type "application/manifest+json"
+			try_files {path} /index.html
+			file_server
+		}
 	}
 
 	log {
 		output stdout
-		format json
+		# Reset links, email-verification links and Google's return address carry one-time codes and emails.
+		format filter {
+			wrap json
+			fields {
+				request>uri query {
+					replace token REDACTED
+					replace email REDACTED
+					replace signature REDACTED
+					replace code REDACTED
+					replace state REDACTED
+				}
+				request>headers>Referer delete
+			}
+		}
 	}
 }

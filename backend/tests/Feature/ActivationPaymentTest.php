@@ -6,10 +6,13 @@ use App\Models\User;
 use App\Notifications\ServiceUpdate;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
+use SplFileInfo;
 use Tests\Feature\Concerns\BuildsMarketplace;
 use Tests\TestCase;
 
@@ -139,6 +142,26 @@ class ActivationPaymentTest extends TestCase
         $this->actingAs($admin)->postJson("/api/admin/activation-payments/{$secondId}/review", ['status' => 'confirmed'])->assertOk();
         $this->assertDatabaseHas('provider_profiles', ['id' => $profileId, 'access_kind' => 'lifetime']);
         $this->actingAs($admin)->postJson("/api/admin/activation-payments/{$secondId}/review", ['status' => 'confirmed'])->assertStatus(409);
+    }
+
+    public function test_a_second_click_waits_for_the_first_checkout_and_never_starts_another(): void
+    {
+        $provider = User::factory()->create();
+        $profileId = $this->approvedProvider($provider);
+        Http::fake();
+        $lock = Cache::lock('activation-checkout:'.$profileId, 30);
+        $this->assertTrue($lock->get());
+
+        $this->actingAs($provider)->postJson('/api/provider/activation-checkout')->assertConflict();
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('activation_payments', 0);
+    }
+
+    public function test_exactly_one_place_in_the_code_gives_lifetime_access(): void
+    {
+        $places = collect(File::allFiles(app_path()))->sum(fn (SplFileInfo $file): int => substr_count((string) file_get_contents($file->getPathname()), "'access_kind' => 'lifetime'"));
+
+        $this->assertSame(1, $places);
     }
 
     public function test_online_payment_is_off_until_paymongo_keys_are_set(): void

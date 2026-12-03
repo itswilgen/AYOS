@@ -8,6 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -102,6 +103,9 @@ class GoogleAuthController extends Controller
             return redirect()->away($frontend.'/login?google_error=account');
         }
 
+        if (! $user->email_verified_at) {
+            $this->lockOutWhoeverMade($user);
+        }
         $user->forceFill([
             'google_id' => $googleId,
             'email_verified_at' => $user->email_verified_at ?? now(),
@@ -117,6 +121,23 @@ class GoogleAuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->away($frontend.($user->hasCompleteAddress() ? '/account' : '/account/address'));
+    }
+
+    /**
+     * Nobody proved they own this email before Google did just now, so a stranger may have made the account to wait
+     * for its owner. Their password, two-step check and sessions stop working; the owner signs in with Google, or
+     * sets a password with "Forgot password?".
+     */
+    private function lockOutWhoeverMade(User $user): void
+    {
+        $user->forceFill([
+            'password' => Str::random(64),
+            'remember_token' => Str::random(60),
+            'two_factor_secret' => null,
+            'two_factor_recovery_codes' => null,
+            'two_factor_confirmed_at' => null,
+        ])->save();
+        DB::table(config('session.table'))->where('user_id', $user->id)->delete();
     }
 
     public function pendingProfile(Request $request): JsonResponse

@@ -28,7 +28,7 @@ docker compose up --build -d
 docker compose ps
 ```
 
-Use `http://localhost:5180` for the frontend, `http://localhost:8010` for the API, `localhost:5440` for PostgreSQL clients, `http://localhost:8025` for Mailpit, and `ws://localhost:8090` for live chat (the `reverb` service). Mailpit captures verification and password-reset emails locally. Redis (the `redis` service) holds the cache, sessions and rate-limit counters; it has no port on your Mac, and `docker compose exec redis sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli'` opens it.
+Use `http://localhost:5180` for the frontend, `http://localhost:8010` for the API, `localhost:5440` for PostgreSQL clients, `http://localhost:8025` for Mailpit, and `ws://localhost:8090` for live chat (the `reverb` service). Mailpit captures verification and password-reset emails locally. Redis (the `redis` service) holds the cache and rate-limit counters; it has no port on your Mac, and `docker compose exec redis sh -c 'REDISCLI_AUTH=$REDIS_PASSWORD redis-cli'` opens it.
 
 After pulling changes from `main`, rebuild and start the services with `docker compose up --build -d`. The backend entrypoint applies migrations, seeds the Philippine geography snapshot and ten service categories, and creates the public media symlink. The frontend and backend check their lockfiles against their persistent dependency volumes and sync dependencies when needed. To follow service logs, run `docker compose logs -f frontend backend`.
 

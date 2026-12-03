@@ -47,7 +47,7 @@ export default function SignupPage() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null)
   const captchaRef = useRef<ReCAPTCHA>(null)
 
-  const { user, loading: authLoading, refreshUser } = useAuth()
+  const { user, loading: authLoading } = useAuth()
   const navigate = useNavigate()
 
   if (authLoading) 
@@ -130,11 +130,12 @@ export default function SignupPage() {
           password_confirmation: confirm,
           terms_accepted: accepted,
           captcha_token: captchaToken,
+          extra_details: String(data.get('extra_details') ?? ''),
         }),
       })
 
-      await refreshUser()
-      navigate('/verify-email', { replace: true })
+      // Nobody is signed in yet, and the page is the same for an email that already has an account.
+      navigate('/verify-email', { replace: true, state: { email } })
     } catch (error) {
       const serverFields = fieldsFrom(error)
 
@@ -169,6 +170,11 @@ export default function SignupPage() {
       </p>
 
       <form onSubmit={submit} noValidate>
+        {/* A trap for bots: people never see or reach it, and the server ignores a sign-up that fills it in. */}
+        <div className="bot-trap" aria-hidden="true">
+          <input name="extra_details" type="text" tabIndex={-1} autoComplete="off" />
+        </div>
+
         <FormField
           label="Full name"
           name="name"

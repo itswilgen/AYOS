@@ -21,9 +21,10 @@ return [
 
     'allowed_origins' => array_filter(explode(',', env('CORS_ALLOWED_ORIGINS', env('FRONTEND_URL', 'http://localhost:5173')))),
 
-    'allowed_origins_patterns' => [
-        '#^http://(localhost|127\.0\.0\.1):[0-9]+$#',
-    ],
+    // Any local port, only on a developer's computer. On the live site only the addresses above may call the API.
+    'allowed_origins_patterns' => in_array(env('APP_ENV'), ['local', 'testing'], true)
+        ? ['#^http://(localhost|127\.0\.0\.1):[0-9]+$#']
+        : [],
 
     'allowed_headers' => ['*'],
 

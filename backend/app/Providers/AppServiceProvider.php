@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\User;
 use App\Notifications\AyosMessage;
+use App\Services\SecurityAlerts;
 use App\Services\SecurityAuditLogger;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -13,10 +14,14 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
 use Illuminate\Auth\Notifications\VerifyEmail as VerifyEmailNotification;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Contracts\Validation\UncompromisedVerifier;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\NotPwnedVerifier;
 use Laravel\Fortify\Events\RecoveryCodeReplaced;
 use Laravel\Fortify\Events\RecoveryCodesGenerated;
 use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
@@ -31,7 +36,9 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // The leaked-password check (haveibeenpwned.com, which only gets the first 5 characters of a hash) may not
+        // hold up a sign-up: after 3 seconds without an answer the password is accepted.
+        $this->app->extend(UncompromisedVerifier::class, fn (UncompromisedVerifier $verifier, Application $app): NotPwnedVerifier => new NotPwnedVerifier($app->make(HttpFactory::class), 3));
     }
 
     public function boot(): void
@@ -46,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Failed::class, function (Failed $event): void {
             $user = $event->user instanceof User ? $event->user : null;
             app(SecurityAuditLogger::class)->record('LOGIN_FAILED', $user?->id, request());
+            app(SecurityAlerts::class)->signInFailed($user?->id);
         });
         Event::listen(Logout::class, function (Logout $event): void {
             app(SecurityAuditLogger::class)->record('LOGOUT', $event->user?->id, request());
@@ -60,7 +68,10 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(TwoFactorAuthenticationConfirmed::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_CONFIRMED', $event->user->id, request()));
         Event::listen(TwoFactorAuthenticationDisabled::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_DISABLED', $event->user->id, request()));
         Event::listen(RecoveryCodesGenerated::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_RECOVERY_CODES_REGENERATED', $event->user->id, request()));
-        Event::listen(TwoFactorAuthenticationFailed::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_CHALLENGE_FAILED', $event->user->id, request()));
+        Event::listen(TwoFactorAuthenticationFailed::class, function (TwoFactorAuthenticationFailed $event): void {
+            app(SecurityAuditLogger::class)->record('MFA_CHALLENGE_FAILED', $event->user->id, request());
+            app(SecurityAlerts::class)->signInFailed($event->user->id);
+        });
         Event::listen(RecoveryCodeReplaced::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_RECOVERY_CODE_USED', $event->user->id, request()));
     }
 
@@ -98,6 +109,15 @@ class AppServiceProvider extends ServiceProvider
             ? Limit::perMinute(120)->by('api:'.$who($request))
             : Limit::perMinute(60)->by('api:'.$who($request)));
         RateLimiter::for('search', fn (Request $request) => Limit::perMinute(30)->by('search:'.$who($request)));
+        // These send emails, so they also have a daily limit: one account can't use up the day's email allowance.
+        RateLimiter::for('service-requests', fn (Request $request) => [
+            Limit::perMinute(12)->by('service-requests:'.$who($request)),
+            Limit::perDay(30)->by('service-requests-day:'.$who($request)),
+        ]);
+        RateLimiter::for('verification-emails', fn (Request $request) => [
+            Limit::perMinute(6)->by('verification-emails:'.$who($request)),
+            Limit::perDay(20)->by('verification-emails-day:'.$who($request)),
+        ]);
         RateLimiter::for('messages', fn (Request $request) => Limit::perMinute(20)->by('messages:'.$who($request)));
     }
 }

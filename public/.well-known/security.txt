@@ -1,0 +1,5 @@
+# Found a security problem in AYOS? Please tell us before telling others.
+Contact: mailto:hello@ayosofficial.com
+Expires: 2027-12-03T00:00:00.000Z
+Preferred-Languages: en, fil
+Canonical: https://ayosofficial.com/.well-known/security.txt

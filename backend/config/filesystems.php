@@ -17,6 +17,18 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Photos Per Account
+    |--------------------------------------------------------------------------
+    |
+    | The most request and chat photos one account may keep in total (about
+    | 200 MB at the size AYOS stores them). See App\Services\PhotoAllowance.
+    |
+    */
+
+    'photos_per_account' => 1000,
+
+    /*
+    |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------
     |

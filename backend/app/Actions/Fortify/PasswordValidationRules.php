@@ -17,7 +17,7 @@ trait PasswordValidationRules
         return [
             'required',
             'string',
-            Password::min(12)->symbols(), # requires at least 12 characters and at least one symbol/special character using symbols()
+            Password::min(12)->symbols()->uncompromised(), # requires at least 12 characters, at least one symbol/special character, and a password not found in a known leak
             'confirmed',
         ];
     }

@@ -16,7 +16,7 @@ class ChangePasswordRequest extends FormRequest
     {
         return [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', 'string', Password::min(12), 'confirmed', 'different:current_password'],
+            'password' => ['required', 'string', Password::min(12)->uncompromised(), 'confirmed', 'different:current_password'],
         ];
     }
 

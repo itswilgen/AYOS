@@ -5,7 +5,7 @@ import { LEGAL_META, legalDocuments, privacyPolicy, termsOfService, type LegalBl
 import './legal.css'
 
 const number = (index: number) => String(index + 1).padStart(2, '0')
-const updatedLabel = new Date(`${LEGAL_META.updated}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })
+const dateLabel = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('en-PH', { month: 'long', day: 'numeric', year: 'numeric' })
 
 /** Highlights the table-of-contents entry for the last section whose heading has scrolled past the header. */
 function useActiveSection(sections: LegalSection[]) {
@@ -79,7 +79,7 @@ function LegalDocumentView({ doc }: { doc: LegalDocument }) {
       </nav>
       <h1>{doc.title}</h1>
       <p className="legal-intro">{doc.intro}</p>
-      <p className="legal-meta"><span>{LEGAL_META.version}</span><span aria-hidden="true">·</span><span>Last updated <time dateTime={LEGAL_META.updated}>{updatedLabel}</time></span></p>
+      <p className="legal-meta"><span>{LEGAL_META.version}</span><span aria-hidden="true">·</span><span>Last updated <time dateTime={doc.updated}>{dateLabel(doc.updated)}</time></span></p>
       {LEGAL_META.status === 'draft' && <aside className="legal-draft" aria-label="Draft notice">
         <strong>Draft for review.</strong> This document describes how AYOS works today. It still needs legal review and may change before AYOS opens to the public.
       </aside>}

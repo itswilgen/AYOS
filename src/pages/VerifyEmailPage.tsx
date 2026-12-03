@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { MailCheck } from 'lucide-react'
 import Button from '../components/ui/Button'
 import { authRequest } from '../lib/api/client'
@@ -19,6 +19,9 @@ export default function VerifyEmailPage() {
   const [cooldown, setCooldown] = useState(0)
   const { user, signOut, refreshUser } = useAuth()
   const navigate = useNavigate()
+  // Straight after signing up, nobody is signed in; the sign-up page passes the email along.
+  const signUpEmail: unknown = useLocation().state?.email
+  const email = user?.email ?? (typeof signUpEmail === 'string' ? signUpEmail : '')
 
   useEffect(() => {
     if (params.get('verified') !== '1') return
@@ -58,10 +61,10 @@ export default function VerifyEmailPage() {
     navigate('/login', { replace: true })
   }
 
-  return <div className="auth-form-shell"><span className="auth-kicker">One small step</span><h1>Check your inbox.</h1><p className="auth-intro">We sent a verification link{user?.email ? <> to <strong>{maskEmail(user.email)}</strong></> : ''}. Open it to confirm your email before using AYOS.</p>
+  return <div className="auth-form-shell"><span className="auth-kicker">One small step</span><h1>Check your inbox.</h1><p className="auth-intro">{user ? 'We sent a verification link' : 'We sent an email'}{email && <> to <strong>{maskEmail(email)}</strong></>}. {user ? 'Open it to confirm your email before using AYOS.' : 'Open it to finish, then sign in to AYOS.'}</p>
     <div className="verify-email-mark"><MailCheck size={26} aria-hidden="true" /></div>
     {message && <p className="form-notice" role="status">{message}</p>}
     {user && !user.email_verified && <><Button className="form-submit" type="button" disabled={busy || cooldown > 0} onClick={resend}>{busy ? 'Sending…' : cooldown ? `Resend available in ${cooldown}s` : 'Resend verification email'}</Button><button className="quiet-link verify-signout" type="button" onClick={() => void logout()}>Sign out</button></>}
-    <p className="auth-switch">{params.get('verified') === '1' ? <>Ready to continue? <Link to="/login" state={{ from: '/home' }}>Sign in</Link></> : <>Need a different account? <Link to="/login">Sign in</Link></>}</p>
+    <p className="auth-switch">{params.get('verified') === '1' ? <>Ready to continue? <Link to="/login" state={{ from: '/home' }}>Sign in</Link></> : user ? <>Need a different account? <Link to="/login">Sign in</Link></> : <>No email? <Link to="/login">Sign in to get a new link</Link></>}</p>
   </div>
 }

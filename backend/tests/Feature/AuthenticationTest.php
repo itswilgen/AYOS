@@ -25,6 +25,12 @@ class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::fake(['www.google.com/recaptcha/api/siteverify' => Http::response(['success' => true])]);
+    }
+
     public function test_registration_creates_a_universal_account_and_sends_verification(): void
     {
         Notification::fake();
@@ -36,6 +42,7 @@ class AuthenticationTest extends TestCase
             'password' => 'a-long-passphrase-for-ayos',
             'password_confirmation' => 'a-long-passphrase-for-ayos',
             'terms_accepted' => true,
+            'captcha_token' => 'valid-test-token',
         ]);
 
         $response->assertSuccessful();
@@ -51,7 +58,7 @@ class AuthenticationTest extends TestCase
     {
         $this->postJson('/register', [
             'name' => 'Maya Santos', 'email' => 'maya@example.test', 'mobile_number' => '+639171234567',
-            'password' => 'short', 'password_confirmation' => 'short', 'terms_accepted' => false,
+            'password' => 'short', 'password_confirmation' => 'short', 'terms_accepted' => false, 'captcha_token' => 'valid-test-token',
         ])->assertUnprocessable()->assertJsonValidationErrors(['terms_accepted', 'password']);
     }
 
@@ -92,8 +99,8 @@ class AuthenticationTest extends TestCase
         Notification::fake();
         User::factory()->create(['email' => 'known@example.test']);
 
-        $known = $this->postJson('/forgot-password', ['email' => 'known@example.test']);
-        $unknown = $this->postJson('/forgot-password', ['email' => 'unknown@example.test']);
+        $known = $this->postJson('/forgot-password', ['email' => 'known@example.test', 'captcha_token' => 'valid-test-token']);
+        $unknown = $this->postJson('/forgot-password', ['email' => 'unknown@example.test', 'captcha_token' => 'valid-test-token']);
 
         $known->assertOk()->assertJsonPath('message', $unknown->json('message'));
         Notification::assertSentTo(User::where('email', 'known@example.test')->firstOrFail(), ResetPassword::class);

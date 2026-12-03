@@ -53,7 +53,7 @@ Route::prefix('locations')->controller(LocationReferenceController::class)->grou
 Route::middleware(['auth:sanctum', 'account.active'])->group(function (): void {
     Route::get('/me/profile', [AccountProfileController::class, 'show']);
     Route::patch('/me/profile', [AccountProfileController::class, 'update']);
-    Route::post('/email/verification-notification', [VerificationController::class, 'resend'])->middleware('throttle:6,1');
+    Route::post('/email/verification-notification', [VerificationController::class, 'resend'])->middleware('throttle:verification-emails');
     Route::get('/account/sessions', [AccountSecurityController::class, 'sessions']);
     Route::delete('/account/sessions/others', [AccountSecurityController::class, 'revokeOtherSessions']);
     Route::delete('/account/sessions/{id}', [AccountSecurityController::class, 'revokeSession']);
@@ -89,7 +89,7 @@ Route::middleware(['auth:sanctum', 'verified', 'account.active'])->group(functio
     Route::get('/customer/requests', [CustomerServiceRequestController::class, 'index']);
     Route::get('/customer/notifications', [CustomerServiceRequestController::class, 'notifications']);
     Route::post('/customer/notifications/{notificationId}/read', [CustomerServiceRequestController::class, 'readNotification']);
-    Route::post('/customer/requests', [CustomerServiceRequestController::class, 'store'])->middleware(['account.active', 'throttle:12,1']);
+    Route::post('/customer/requests', [CustomerServiceRequestController::class, 'store'])->middleware(['account.active', 'throttle:service-requests']);
     Route::post('/customer/jobs/{jobId}/confirm', [CustomerServiceRequestController::class, 'confirm'])->middleware('throttle:20,1');
     Route::post('/customer/jobs/{jobId}/cancel', [CustomerServiceRequestController::class, 'cancel']);
     Route::get('/customer/saved-providers', [SavedProviderController::class, 'index']);

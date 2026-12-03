@@ -144,7 +144,7 @@ return [
     */
 
     'features' => [
-        Features::registration(),
+        // Registration is AYOS's own route (RegisterController in routes/web.php).
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([

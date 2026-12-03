@@ -1,0 +1,28 @@
+# GitHub opens a pull request when a package AYOS uses has a fix. Each one runs the normal CI checks, and
+# nothing is merged by itself. Small updates come together once a week, so they are quick to review.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: composer
+    directory: /backend
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directories: [/, /backend]
+    schedule:
+      interval: monthly

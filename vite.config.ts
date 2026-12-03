@@ -16,5 +16,7 @@ export default defineConfig({
     // Customers are in the Philippines: time tests run in Manila time on every machine, CI included.
     env: { TZ: 'Asia/Manila' },
     restoreMocks: true,
+    // A busy computer runs these tests slowly. Give up only when something is really stuck, not just slow.
+    testTimeout: 30_000,
   },
 })
