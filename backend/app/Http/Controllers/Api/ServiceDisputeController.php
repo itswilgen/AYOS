@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\ProviderWorkspace;
+use App\Services\ServiceEmails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,7 @@ use Throwable;
 
 class ServiceDisputeController extends Controller
 {
-    public function __construct(private ProviderWorkspace $workspace) {}
+    public function __construct(private ProviderWorkspace $workspace, private ServiceEmails $emails) {}
 
     public function store(Request $request, int $jobId): JsonResponse
     {
@@ -58,6 +59,8 @@ class ServiceDisputeController extends Controller
             }
             throw $exception;
         }
+
+        $this->emails->disputeOpened($jobId, $userId);
 
         return response()->json(['id' => $disputeId, 'status' => 'open'], 201);
     }

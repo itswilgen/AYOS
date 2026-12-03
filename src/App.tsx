@@ -9,6 +9,7 @@ import RequireAdmin from './components/auth/RequireAdmin'
 import CookieNotice from './components/common/CookieNotice'
 import * as ProviderPages from './features/provider/ProviderPages'
 import { apiRequest } from './lib/api/client'
+import { CONTACT_EMAIL } from './lib/contact'
 import { useAuth } from './lib/auth/useAuth'
 
 const LandingPage = lazy(() => import('./pages/LandingPage'))
@@ -50,8 +51,8 @@ function PlatformGate({ children }: { children: ReactNode }) {
     return () => { active = false }
   }, [adminPath])
 
-  if (!adminPath && maintenance) return <main className="platform-maintenance"><div><span>AYOS SERVICE UPDATE</span><h1>We’ll be back soon.</h1><p>AYOS is temporarily unavailable while we improve the marketplace. Please check back shortly.</p><a href="mailto:hello@ayos.ph">Contact support</a></div></main>
-  if (!adminPath && user?.account_status === 'suspended') return <main className="platform-maintenance"><div><span>ACCOUNT ACCESS</span><h1>Your account is suspended.</h1><p>Contact AYOS support if you need help reviewing this account status.</p><a href="mailto:hello@ayos.ph">Contact support</a></div></main>
+  if (!adminPath && maintenance) return <main className="platform-maintenance"><div><span>AYOS SERVICE UPDATE</span><h1>We’ll be back soon.</h1><p>AYOS is temporarily unavailable while we improve the marketplace. Please check back shortly.</p><a href={`mailto:${CONTACT_EMAIL}`}>Contact support</a></div></main>
+  if (!adminPath && user?.account_status === 'suspended') return <main className="platform-maintenance"><div><span>ACCOUNT ACCESS</span><h1>Your account is suspended.</h1><p>Contact AYOS support if you need help reviewing this account status.</p><a href={`mailto:${CONTACT_EMAIL}`}>Contact support</a></div></main>
   return <>{children}</>
 }
 

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Notifications\AyosMessage;
 use App\Services\SecurityAuditLogger;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -10,6 +11,7 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Notifications\ResetPassword as ResetPasswordNotification;
+use Illuminate\Auth\Notifications\VerifyEmail as VerifyEmailNotification;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
@@ -36,10 +38,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureRateLimits();
 
-        ResetPasswordNotification::createUrlUsing(fn (User $user, string $token): string => rtrim(config('app.frontend_url'), '/').'/reset-password?'.http_build_query([
-            'token' => $token,
-            'email' => $user->getEmailForPasswordReset(),
-        ]));
+        $this->configureAccountEmails();
 
         Event::listen(Login::class, function (Login $event): void {
             app(SecurityAuditLogger::class)->record('LOGIN_SUCCEEDED', $event->user->id, request());
@@ -63,6 +62,26 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(RecoveryCodesGenerated::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_RECOVERY_CODES_REGENERATED', $event->user->id, request()));
         Event::listen(TwoFactorAuthenticationFailed::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_CHALLENGE_FAILED', $event->user->id, request()));
         Event::listen(RecoveryCodeReplaced::class, fn ($event) => app(SecurityAuditLogger::class)->record('MFA_RECOVERY_CODE_USED', $event->user->id, request()));
+    }
+
+    /** Laravel's own "verify email" and "reset password" emails, in the AYOS template and words. */
+    private function configureAccountEmails(): void
+    {
+        $resetUrl = fn (User $user, string $token): string => rtrim((string) config('app.frontend_url'), '/').'/reset-password?'.http_build_query([
+            'token' => $token,
+            'email' => $user->getEmailForPasswordReset(),
+        ]);
+        ResetPasswordNotification::toMailUsing(fn (User $user, string $token): AyosMessage => AyosMessage::for($user, 'Reset your AYOS password', 'Reset your password')
+            ->line('We got a request to reset the password for your AYOS account.')
+            ->action('Choose a new password', $resetUrl($user, $token))
+            ->line('This link works for '.config('auth.passwords.'.config('auth.defaults.passwords').'.expire').' minutes.')
+            ->line("If you didn't ask for this, ignore this email. Your password stays the same."));
+
+        VerifyEmailNotification::toMailUsing(fn (User $user, string $url): AyosMessage => AyosMessage::for($user, 'Welcome to AYOS. Please verify your email', 'Welcome to AYOS')
+            ->line('Your account is almost ready. Verify your email to finish setting it up, then find skilled people near you.')
+            ->action('Verify my email', $url)
+            ->line('This link works for '.config('auth.verification.expire', 60).' minutes. You can ask for a new one in AYOS.')
+            ->line("If you didn't create an AYOS account, ignore this email."));
     }
 
     /**

@@ -51,11 +51,10 @@ class JobReschedules
 
     /**
      * Answers the open request: "accept" or "decline" by the other side, "withdraw" by the asker.
-     * Returns true when the visit time changed.
      */
-    public function answer(int $jobId, string $side, string $answer): bool
+    public function answer(int $jobId, string $side, string $answer): void
     {
-        return DB::transaction(function () use ($jobId, $side, $answer): bool {
+        DB::transaction(function () use ($jobId, $side, $answer): void {
             $job = DB::table('provider_jobs')->where('id', $jobId)->lockForUpdate()->first();
             abort_unless($job, 404);
             $open = DB::table('job_reschedule_requests')->where('provider_job_id', $jobId)->where('status', 'pending')->first();
@@ -67,8 +66,7 @@ class JobReschedules
 
             $status = ['accept' => 'accepted', 'decline' => 'declined', 'withdraw' => 'withdrawn'][$answer];
             DB::table('job_reschedule_requests')->where('id', $open->id)->update(['status' => $status, 'responded_at' => now(), 'updated_at' => now()]);
-            $moved = $answer === 'accept';
-            if ($moved) {
+            if ($answer === 'accept') {
                 DB::table('provider_jobs')->where('id', $jobId)->update(['scheduled_at' => $open->proposed_at, 'updated_at' => now()]);
             }
 
@@ -81,8 +79,6 @@ class JobReschedules
                 ? $this->workspace->notifyCustomer((int) $job->customer_id, $title, $detail, '/my-requests#request-'.$job->service_request_id)
                 : $this->workspace->notify((int) $job->provider_profile_id, $title, $detail, '/provider/jobs/'.$jobId);
             $this->conversations->note((int) $job->customer_id, (int) $job->provider_profile_id, 'Request #'.$job->service_request_id.': '.lcfirst($title).'. '.$detail);
-
-            return $moved;
         });
     }
 

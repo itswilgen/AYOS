@@ -21,6 +21,7 @@ class ActivationPayments
         private readonly PlatformSettings $settings,
         private readonly ProviderWorkspace $workspace,
         private readonly SecurityAuditLogger $audit,
+        private readonly ServiceEmails $emails,
     ) {}
 
     public function onlineEnabled(): bool
@@ -134,6 +135,9 @@ class ActivationPayments
 
             return true;
         });
+        if ($confirmed) {
+            $this->emails->lifetimeAccessActive((int) DB::table('activation_payments')->where('id', $paymentId)->value('provider_profile_id'));
+        }
         if ($confirmed && $via === 'PayMongo') {
             $this->emailAdmins($paymentId, 'Provider activated through PayMongo', 'A provider paid the activation fee online and now has lifetime access.');
         }
@@ -154,12 +158,12 @@ class ActivationPayments
             }
             $admins = User::query()->where('is_admin', true)->where('status', 'active')
                 ->whereHas('roles.permissions', fn ($query) => $query->where('permissions.slug', 'payments.manage'))->get();
-            $notification = new ServiceUpdate("AYOS: {$subject}", [
-                $headline,
-                "Provider: {$row->display_name}",
-                'Amount: ₱'.number_format((int) $row->amount).' · '.($row->method === 'paymongo' ? 'PayMongo' : 'Manual transfer'),
-                "Reference: {$row->reference}",
-            ], 'Open activation payments', '/admin/payments');
+            $notification = new ServiceUpdate("AYOS: {$subject}", [$headline], 'Open activation payments', '/admin/payments', [
+                'Provider' => $row->display_name,
+                'Amount' => '₱'.number_format((int) $row->amount),
+                'Paid with' => $row->method === 'paymongo' ? 'PayMongo' : 'Manual transfer',
+                'Reference' => $row->reference,
+            ]);
             foreach ($admins as $admin) {
                 try {
                     $admin->notify($notification);

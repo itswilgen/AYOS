@@ -30,12 +30,13 @@ class AdminPasswordChanged extends Notification
     {
         $changedAt = $this->changedAt->copy()->setTimezone('Asia/Manila')->format('F j, Y \a\t g:i A');
 
-        return (new MailMessage)
-            ->subject('Your AYOS admin password was changed')
+        return AyosMessage::for($notifiable, 'Your AYOS admin password was changed')
             ->line('The password for your AYOS admin account was changed.')
-            ->line("When: {$changedAt} (Philippine time)")
-            ->line('Device: '.$this->device)
-            ->line('IP address: '.($this->ipAddress ?? 'Unknown'))
+            ->details([
+                'When' => "{$changedAt} (Philippine time)",
+                'Device' => $this->device,
+                'IP address' => $this->ipAddress ?? 'Unknown',
+            ])
             ->line("If this wasn't you, reset your password from the sign-in page right away and contact the AYOS operations team.");
     }
 }

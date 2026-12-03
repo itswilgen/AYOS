@@ -209,6 +209,8 @@ class CustomerServiceRequestController extends Controller
             }
         });
 
+        $this->emails->workConfirmed($jobId);
+
         return response()->json(['status' => 'completed']);
     }
 
@@ -224,6 +226,8 @@ class CustomerServiceRequestController extends Controller
             $this->workspace->notify($job->provider_profile_id, 'Job cancelled', 'A customer cancelled a booked service.', '/provider/jobs/'.$jobId);
             $this->conversations->note($job->customer_id, $job->provider_profile_id, 'Request #'.$job->service_request_id.' cancelled by the customer.');
         });
+
+        $this->emails->bookingCancelled($jobId);
 
         return response()->json(['status' => 'cancelled']);
     }
@@ -241,6 +245,8 @@ class CustomerServiceRequestController extends Controller
                 'created_at' => now(), 'updated_at' => now()]);
             $this->workspace->notify($job->provider_profile_id, 'New customer review', 'A customer reviewed your completed service.', '/provider/reviews');
         });
+
+        $this->emails->reviewed($jobId, (int) $data['rating']);
 
         return response()->json(['status' => 'reviewed'], 201);
     }

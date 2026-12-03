@@ -207,9 +207,8 @@ class AuthenticationTest extends TestCase
             $body = (string) $mail->render();
 
             return $mail->subject === 'Your AYOS admin password was changed'
-                && str_contains($body, 'When: October 26, 2026 at 3:45 PM (Philippine time)')
-                && str_contains($body, 'Device: iPhone')
-                && str_contains($body, 'IP address: 127.0.0.1')
+                && $mail->viewData['details'] === ['When' => 'October 26, 2026 at 3:45 PM (Philippine time)', 'Device' => 'iPhone', 'IP address' => '127.0.0.1']
+                && str_contains($body, 'October 26, 2026 at 3:45 PM (Philippine time)')
                 && ! str_contains($body, 'second-admin-passphrase');
         });
     }

@@ -23,6 +23,7 @@ use App\Services\PlatformSettings;
 use App\Services\ProviderWorkspace;
 use App\Services\ReferenceCache;
 use App\Services\SecurityAuditLogger;
+use App\Services\ServiceEmails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
@@ -32,7 +33,7 @@ use Illuminate\Validation\Rule;
 
 class AdminController extends Controller
 {
-    public function __construct(private PlatformSettings $settings, private SecurityAuditLogger $audit, private ProviderWorkspace $workspace, private PlatformNoticeBroadcaster $notices, private AccountSignals $signals) {}
+    public function __construct(private PlatformSettings $settings, private SecurityAuditLogger $audit, private ProviderWorkspace $workspace, private PlatformNoticeBroadcaster $notices, private AccountSignals $signals, private ServiceEmails $emails) {}
 
     private function pageSize(Request $request): int
     {
@@ -199,6 +200,8 @@ class AdminController extends Controller
             return $provider;
         });
 
+        $this->emails->applicationDecided((int) $provider->id, $data['status'], $data['note'] ?? null);
+
         return response()->json(['id' => $provider->id, 'status' => $data['status']]);
     }
 
@@ -244,6 +247,8 @@ class AdminController extends Controller
             $this->workspace->notify((int) $provider->id, 'Lifetime provider access activated', 'AYOS has activated lifetime provider access for your account.', '/provider/access');
             $this->audit->record('PROVIDER_LIFETIME_ACCESS_GRANTED', $request->user()->id, $request, ['provider_id' => (int) $provider->id, 'reason' => $data['reason']]);
         });
+
+        $this->emails->lifetimeAccessActive($providerId);
 
         return response()->json(['id' => $providerId, 'accessKind' => 'lifetime']);
     }
@@ -552,6 +557,8 @@ class AdminController extends Controller
             $this->workspace->notify((int) $dispute->provider_profile_id, 'Dispute update', 'An administrator reviewed the service dispute.', '/provider/requests');
             $this->audit->record('DISPUTE_RESOLVED', $request->user()->id, $request, ['dispute_id' => (int) $dispute->id, 'status' => $data['status']]);
         });
+
+        $this->emails->disputeClosed((int) DB::table('service_disputes')->where('id', $disputeId)->value('provider_job_id'));
 
         return response()->json(['id' => $disputeId, 'status' => $data['status']]);
     }
