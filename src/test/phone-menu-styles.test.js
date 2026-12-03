@@ -30,3 +30,15 @@ it('shows the menu’s "Create an account" button in white, like the other orang
   expect(getComputedStyle(button).color).toBe(white)
   expect(getComputedStyle(button.querySelector('svg')).color).toBe(white)
 })
+
+it('slides the phone menu over 60% of the screen while the scrim fades in over 350ms', () => {
+  usePhoneMenuStyles()
+  const { container } = render(createElement(MemoryRouter, null, createElement(SiteHeader)))
+  const menu = getComputedStyle(container.querySelector('.mobile-nav'))
+  const scrim = getComputedStyle(container.querySelector('.mobile-nav-backdrop'))
+
+  expect(menu.width).toBe('60%')
+  expect(menu.transition).toMatch(/^transform 350ms/)
+  expect(scrim.opacity).toBe('0')
+  expect(scrim.transition).toMatch(/^opacity 350ms/)
+})
