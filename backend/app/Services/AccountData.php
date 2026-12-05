@@ -96,9 +96,13 @@ class AccountData
             'shop_address' => app(ProviderShops::class)->find($profileId)?->address,
             'services' => DB::table('provider_services as s')->join('service_categories as c', 'c.id', '=', 's.service_category_id')
                 ->where('s.provider_profile_id', $profileId)->orderBy('c.name')->get(['c.name as service', 's.description', 's.active', 's.home_service', 's.shop_visit'])->all(),
-            'service_areas' => DB::table('provider_service_areas as a')->join('city_municipalities as city', 'city.code', '=', 'a.city_municipality_code')
+            'service_areas' => DB::table('provider_service_areas as a')->join('regions as r', 'r.code', '=', 'a.region_code')
+                ->leftJoin('provinces as p', 'p.code', '=', 'a.province_code')->leftJoin('city_municipalities as city', 'city.code', '=', 'a.city_municipality_code')
                 ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')->where('a.provider_profile_id', $profileId)
-                ->get(['city.name as city_municipality', 'b.name as barangay', 'a.active'])->all(),
+                ->get(['city.name as city_municipality', 'p.name as province', 'r.name as region', 'b.name as barangay', 'a.active'])
+                // A province-wide area has no city: name the whole province (or region) instead.
+                ->map(fn (object $area): array => ['city_municipality' => $area->city_municipality ?? 'All of '.($area->province ?? $area->region),
+                    'barangay' => $area->barangay, 'active' => $area->active])->all(),
             'portfolio' => DB::table('provider_portfolio_items')->where('provider_profile_id', $profileId)->orderBy('id')
                 ->get(['title', 'category', 'created_at'])->all(),
             'verification_documents' => DB::table('provider_verification_documents')->where('provider_profile_id', $profileId)

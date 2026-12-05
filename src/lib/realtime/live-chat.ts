@@ -19,7 +19,8 @@ export type ConversationSignal = {
 }
 
 /** Something else changed on this account: a new notification, or (admins) the covers waiting for review. */
-export type AccountSignal = { kind: 'notifications' | 'covers' }
+/** `admin`: something the admin menu counts may have changed (see useAdminAlerts). */
+export type AccountSignal = { kind: 'notifications' | 'covers' | 'admin' }
 
 const key = import.meta.env.VITE_REVERB_APP_KEY as string | undefined
 const scheme = (import.meta.env.VITE_REVERB_SCHEME as string | undefined) ?? 'https'

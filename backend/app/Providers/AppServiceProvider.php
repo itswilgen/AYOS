@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
+use App\Models\SecurityAudit;
 use App\Models\User;
 use App\Notifications\AyosMessage;
+use App\Services\AccountSignals;
 use App\Services\SecurityAlerts;
 use App\Services\SecurityAuditLogger;
 use Illuminate\Auth\Events\Failed;
@@ -46,6 +48,10 @@ class AppServiceProvider extends ServiceProvider
         $this->configureRateLimits();
 
         $this->configureAccountEmails();
+
+        // The admin menu counts new accounts and audit events live (see AdminAlerts).
+        User::created(fn () => app(AccountSignals::class)->admins());
+        SecurityAudit::created(fn () => app(AccountSignals::class)->admins());
 
         Event::listen(Login::class, function (Login $event): void {
             app(SecurityAuditLogger::class)->record('LOGIN_SUCCEEDED', $event->user->id, request());

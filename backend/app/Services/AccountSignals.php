@@ -25,9 +25,16 @@ class AccountSignals
             ->pluck('id')->map(fn ($id): int => (int) $id)->all(), 'covers');
     }
 
+    /** Tells every active admin that something their menu counts may have changed (see AdminAlerts). */
+    public function admins(): void
+    {
+        $this->send(fn (): array => User::query()->where('is_admin', true)->where('status', 'active')
+            ->pluck('id')->map(fn ($id): int => (int) $id)->all(), 'admin');
+    }
+
     /**
      * @param  callable(): list<int>  $userIds
-     * @param  'notifications'|'covers'  $kind
+     * @param  'notifications'|'covers'|'admin'  $kind
      */
     private function send(callable $userIds, string $kind): void
     {

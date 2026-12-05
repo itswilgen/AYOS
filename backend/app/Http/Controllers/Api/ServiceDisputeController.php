@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AccountSignals;
 use App\Services\ProviderWorkspace;
 use App\Services\ServiceEmails;
 use Illuminate\Http\JsonResponse;
@@ -13,7 +14,7 @@ use Throwable;
 
 class ServiceDisputeController extends Controller
 {
-    public function __construct(private ProviderWorkspace $workspace, private ServiceEmails $emails) {}
+    public function __construct(private ProviderWorkspace $workspace, private ServiceEmails $emails, private AccountSignals $signals) {}
 
     public function store(Request $request, int $jobId): JsonResponse
     {
@@ -37,6 +38,7 @@ class ServiceDisputeController extends Controller
                     'customer_id' => $job->customer_id, 'opened_by' => $userId, 'reason' => $data['reason'],
                     'description' => trim($data['description']), 'status' => 'open', 'created_at' => now(), 'updated_at' => now(),
                 ]);
+                $this->signals->admins();
                 foreach ($data['evidence'] ?? [] as $file) {
                     $path = $file->store('service-disputes/'.$id, 'local');
                     $stored[] = $path;

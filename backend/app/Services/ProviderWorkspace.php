@@ -121,12 +121,13 @@ class ProviderWorkspace
                 'cover' => $s->cover_path ? ['image' => Storage::disk('public')->url($s->cover_path), 'status' => $s->cover_status, 'note' => $s->cover_review_note,
                     'fit' => $s->cover_fit, 'focusX' => (int) $s->cover_focus_x, 'focusY' => (int) $s->cover_focus_y] : null])->all();
         $areas = DB::table('provider_service_areas as a')->join('regions as r', 'r.code', '=', 'a.region_code')
-            ->join('city_municipalities as c', 'c.code', '=', 'a.city_municipality_code')
+            ->leftJoin('city_municipalities as c', 'c.code', '=', 'a.city_municipality_code')
             ->leftJoin('provinces as p', 'p.code', '=', 'a.province_code')
             ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')
             ->where('a.provider_profile_id', $pid)->orderBy('c.name')
             ->get(['a.id', 'a.active', 'r.name as region', 'p.name as province', 'c.name as city', 'b.name as barangay'])
-            ->map(fn ($a) => ['id' => (string) $a->id, 'region' => $a->region, 'province' => $a->province ?? '', 'city' => $a->city, 'barangay' => $a->barangay, 'active' => (bool) $a->active])->all();
+            ->map(fn ($a) => ['id' => (string) $a->id, 'region' => $a->region, 'province' => $a->province ?? '', 'city' => $a->city ?? '', 'barangay' => $a->barangay,
+                'allCities' => $a->city === null, 'active' => (bool) $a->active])->all();
         $reviews = DB::table('provider_reviews as rv')->join('provider_jobs as j', 'j.id', '=', 'rv.provider_job_id')
             ->join('service_requests as r', 'r.id', '=', 'j.service_request_id')
             ->join('service_categories as c', 'c.id', '=', 'r.service_category_id')

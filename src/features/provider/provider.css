@@ -281,6 +281,8 @@
 .provider-photo-grid img { width: 100%; height: 100%; object-fit: cover; }
 .provider-photo-grid span { position: absolute; inset: auto 0 0; padding: 6px; color: #fff; background: rgb(15 43 57 / 80%); font-size: .65rem; text-align: center; }
 .provider-muted { margin: 0 0 15px; color: var(--pv-muted); font-size: .8rem; }
+/* Shown in the barangay's place when the provider covers every town in the province. */
+.provider-area-all-note { align-self: end; margin: 0; padding: 10px 12px; border-left: 3px solid var(--ayos-sky-action); color: var(--ayos-sky-deep); background: var(--ayos-sky-soft); font-size: .8rem; font-weight: 600; }
 .provider-action-row { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 17px; }
 .provider-inline-warning { padding: 10px 12px; border-left: 3px solid #bf6b26; color: #8b4815; background: #fff4e8; font-size: .76rem; }
 .provider-shell .provider-inline-warning { border-radius: 0 var(--pv-radius-sm) var(--pv-radius-sm) 0; }

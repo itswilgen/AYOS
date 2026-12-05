@@ -46,11 +46,17 @@ const query = (values: Record<string, string | number | undefined>) => {
   return text ? `?${text}` : ''
 }
 
+export type AdminAlertCounts = Partial<Record<string, number>>
+
 export const adminService = {
   access: () => apiRequest<AdminAccess>('/admin/access-check'),
   dashboard: () => apiRequest<{ data: AdminDashboard }>('/admin/dashboard'),
   list: <T,>(path: string, values: Record<string, string | number | undefined> = {}) => apiRequest<AdminPageResult<T>>(`${path}${query(values)}`),
   get: <T,>(path: string) => apiRequest<{ data: T }>(path),
+  /** The numbers beside the menu, by section id; only the sections this admin may open. */
+  alerts: () => apiRequest<{ data: AdminAlertCounts }>('/admin/alerts'),
+  /** The admin opened a section that counts new records. */
+  markAlertsSeen: (section: string) => apiRequest<void>(`/admin/alerts/${section}/seen`, { method: 'POST' }),
   send: <T,>(path: string, method: string, payload?: unknown) => apiRequest<T>(path, { method, ...(payload === undefined ? {} : { body: encode(payload) }) }),
   /** The signed-in administrator's own password. The admin form doesn't ask for the current one. */
   changePassword: (payload: AdminPasswordChange) => apiRequest<{ message: string }>('/admin/account/password', { method: 'PUT', body: encode(payload) }),

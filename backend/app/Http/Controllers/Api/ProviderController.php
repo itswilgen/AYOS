@@ -121,6 +121,7 @@ class ProviderController extends Controller
                 } else {
                     $profileId = DB::table('provider_profiles')->insertGetId(['user_id' => $userId, ...$attributes, 'created_at' => now()]);
                 }
+                $this->signals->admins(); // a new application to review
                 foreach ($data['verificationDocuments'] ?? [] as $document) {
                     $path = $document->store('provider-verification/'.$profileId, 'local');
                     $stored[] = $path;
@@ -437,11 +438,35 @@ class ProviderController extends Controller
     {
         $profile = $this->workspace->approved($request->user()->id);
         $data = $request->validate(['region' => ['required', 'string', 'max:160'], 'province' => ['nullable', 'string', 'max:160'],
-            'city' => ['required', 'string', 'max:160'], 'barangay' => ['nullable', 'string', 'max:160']]);
+            'allCities' => ['sometimes', 'boolean'], 'city' => ['required_unless:allCities,true', 'nullable', 'string', 'max:160'],
+            'barangay' => ['nullable', 'string', 'max:160', 'prohibited_if:allCities,true']]);
+        if ($request->boolean('allCities')) {
+            return $this->addWideArea($request, $profile->id, $data);
+        }
         [$region, $province, $city, $barangay] = $this->resolveArea($data);
         abort_if(DB::table('provider_service_areas')->where('provider_profile_id', $profile->id)->where('city_municipality_code', $city->code)->where('barangay_code', $barangay?->code)->exists(), 409, 'This service area is already listed.');
         DB::table('provider_service_areas')->insert(['provider_profile_id' => $profile->id, 'region_code' => $region->code,
             'province_code' => $province?->code, 'city_municipality_code' => $city->code, 'barangay_code' => $barangay?->code,
+            'active' => true, 'created_at' => now(), 'updated_at' => now()]);
+
+        return $this->workspace($request);
+    }
+
+    /**
+     * "All cities and municipalities": the whole province, or the whole region when it has no provinces (NCR).
+     *
+     * @param  array{region: string, province?: string|null}  $data
+     */
+    private function addWideArea(Request $request, int $profileId, array $data): JsonResponse
+    {
+        [$region, $province] = $this->resolveRegionAndProvince($data);
+        if (! $province && DB::table('provinces')->where('region_code', $region->code)->exists()) {
+            throw ValidationException::withMessages(['province' => 'Choose a province to cover all of its cities and municipalities.']);
+        }
+        abort_if(DB::table('provider_service_areas')->where('provider_profile_id', $profileId)->whereNull('city_municipality_code')
+            ->where('region_code', $region->code)->where('province_code', $province?->code)->exists(), 409, 'This service area is already listed.');
+        DB::table('provider_service_areas')->insert(['provider_profile_id' => $profileId, 'region_code' => $region->code,
+            'province_code' => $province?->code, 'city_municipality_code' => null, 'barangay_code' => null,
             'active' => true, 'created_at' => now(), 'updated_at' => now()]);
 
         return $this->workspace($request);
@@ -467,14 +492,7 @@ class ProviderController extends Controller
      */
     private function resolveArea(array $data): array
     {
-        $region = DB::table('regions')->where('name', $data['region'])->first();
-        if (! $region) {
-            throw ValidationException::withMessages(['region' => 'Choose a valid region.']);
-        }
-        $province = filled($data['province'] ?? null) ? DB::table('provinces')->where('region_code', $region->code)->where('name', $data['province'])->first() : null;
-        if (filled($data['province'] ?? null) && ! $province) {
-            throw ValidationException::withMessages(['province' => 'Choose a valid province.']);
-        }
+        [$region, $province] = $this->resolveRegionAndProvince($data);
         $city = DB::table('city_municipalities')->where('region_code', $region->code)->where('province_code', $province?->code)->where('name', $data['city'])->first();
         if (! $city) {
             throw ValidationException::withMessages(['city' => 'Choose a valid city or municipality.']);
@@ -485,6 +503,24 @@ class ProviderController extends Controller
         }
 
         return [$region, $province, $city, $barangay];
+    }
+
+    /**
+     * @param  array{region: string, province?: string|null}  $data
+     * @return array{0: object, 1: object|null}
+     */
+    private function resolveRegionAndProvince(array $data): array
+    {
+        $region = DB::table('regions')->where('name', $data['region'])->first();
+        if (! $region) {
+            throw ValidationException::withMessages(['region' => 'Choose a valid region.']);
+        }
+        $province = filled($data['province'] ?? null) ? DB::table('provinces')->where('region_code', $region->code)->where('name', $data['province'])->first() : null;
+        if (filled($data['province'] ?? null) && ! $province) {
+            throw ValidationException::withMessages(['province' => 'Choose a valid province.']);
+        }
+
+        return [$region, $province];
     }
 
     public function removeArea(Request $request, int $areaId): JsonResponse

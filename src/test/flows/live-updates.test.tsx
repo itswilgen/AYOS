@@ -11,7 +11,7 @@ import { fakeServer } from '../fake-server'
 import { user } from '../fixtures'
 
 // Stands in for the live server: `signal()` is what arrives over the socket.
-const live = vi.hoisted(() => ({ listeners: new Set<(signal: { kind: 'notifications' | 'covers' }) => void>() }))
+const live = vi.hoisted(() => ({ listeners: new Set<(signal: AccountSignal) => void>() }))
 vi.mock('../../lib/realtime/live-chat', () => ({
   connectLiveChat: vi.fn(), disconnectLiveChat: vi.fn(), isLiveConnected: () => true, useLiveConnected: () => true,
   onConnectionChange: () => () => {}, onConversationSignal: () => () => {},
