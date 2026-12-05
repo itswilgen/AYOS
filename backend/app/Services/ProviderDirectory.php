@@ -23,7 +23,7 @@ class ProviderDirectory
     /** Completed-job counts that earn a milestone badge. */
     private const JOB_MILESTONES = [5, 10, 25, 50, 100, 250, 500];
 
-    public function __construct(private PlatformSettings $settings, private ProviderShops $shops) {}
+    public function __construct(private PlatformSettings $settings, private ProviderShops $shops, private ServiceAreaCoverage $coverage) {}
 
     /**
      * @param  array<int, int>  $providerIds
@@ -65,7 +65,7 @@ class ProviderDirectory
             ->where('p.status', 'approved')->where('p.accepting_requests', true)
             ->whereExists(fn (Builder $areas) => $areas->selectRaw('1')->from('provider_service_areas as a')
                 ->whereColumn('a.provider_profile_id', 'p.id')->where('a.active', true)
-                ->when($cityCode, fn (Builder $query) => $query->where('a.city_municipality_code', $cityCode)))
+                ->when($cityCode, fn (Builder $query) => $this->coverage->whereCovers($query, $cityCode)))
             ->orderByDesc('s.cover_reviewed_at')->orderByDesc('s.id')->limit(200)
             ->get(['s.id', 's.provider_profile_id', 's.description', 's.cover_path', 's.cover_fit', 's.cover_focus_x', 's.cover_focus_y',
                 'c.name as category', 'c.slug as category_slug', 'p.display_name', 'p.verified', 'p.access_kind']);
@@ -240,10 +240,8 @@ class ProviderDirectory
             'completedServices' => $completedServices,
             'repeatCustomers' => $repeatCustomers,
             'achievements' => $this->achievements($rating, $reviewCount, $completedServices, $repeatCustomers, (int) $profile->years_experience),
-            'areas' => DB::table('provider_service_areas as a')->join('city_municipalities as city', 'city.code', '=', 'a.city_municipality_code')
-                ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')
-                ->where('a.provider_profile_id', $providerId)->where('a.active', true)->orderBy('city.name')->get(['city.name as city', 'b.name as barangay'])
-                ->map(fn (object $area): string => $area->barangay ? $area->barangay.', '.$area->city : $area->city)->unique()->values()->all(),
+            'areas' => $this->areaRows()->where('a.provider_profile_id', $providerId)->where('a.active', true)->orderBy('city.name')->get()
+                ->map(fn (object $area): string => $this->coverage->label($area))->unique()->values()->all(),
             // The shop's barangay and city only; the exact address comes with an accepted request.
             'shopArea' => $services->contains(fn (object $s): bool => (bool) $s->shop_visit) ? $this->shops->find($providerId)?->area : null,
             'services' => $services->map(fn (object $s): array => [
@@ -315,10 +313,28 @@ class ProviderDirectory
      */
     public function areaLabels(array $providerIds, ?string $cityCode): array
     {
-        return DB::table('provider_service_areas as a')->join('city_municipalities as city', 'city.code', '=', 'a.city_municipality_code')
-            ->whereIn('a.provider_profile_id', $providerIds)->where('a.active', true)
-            ->when($cityCode, fn (Builder $query) => $query->where('a.city_municipality_code', $cityCode))
-            ->orderBy('city.name')->get(['a.provider_profile_id', 'city.name'])
-            ->groupBy('provider_profile_id')->map(fn (Collection $cities): string => $cities->first()->name)->all();
+        // Searching one city: name that city, also when a province-wide area is what covers it.
+        $searched = $cityCode ? DB::table('city_municipalities')->where('code', $cityCode)->value('name') : null;
+
+        return $this->areaRows()->whereIn('a.provider_profile_id', $providerIds)->where('a.active', true)
+            ->when($cityCode, fn (Builder $query) => $this->coverage->whereCovers($query, $cityCode))
+            ->orderBy('city.name')->get()
+            ->groupBy('provider_profile_id')->map(fn (Collection $areas): string => $searched ?? $this->areaName($areas->first()))->all();
+    }
+
+    /** A town, or a whole province or region, without the barangay (search cards stay short). */
+    private function areaName(object $area): string
+    {
+        return $this->coverage->label((object) [...(array) $area, 'barangay' => null]);
+    }
+
+    /** Service areas (alias `a`) with the names ServiceAreaCoverage::label() needs. */
+    private function areaRows(): Builder
+    {
+        return DB::table('provider_service_areas as a')->join('regions as region', 'region.code', '=', 'a.region_code')
+            ->leftJoin('provinces as province', 'province.code', '=', 'a.province_code')
+            ->leftJoin('city_municipalities as city', 'city.code', '=', 'a.city_municipality_code')
+            ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')
+            ->select('a.provider_profile_id', 'region.name as region', 'province.name as province', 'city.name as city', 'b.name as barangay');
     }
 }

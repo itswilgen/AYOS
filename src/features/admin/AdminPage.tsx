@@ -41,6 +41,7 @@ import {
 import { Panel } from "./AdminUI";
 import AddAdministrator from "./AddAdministrator";
 import AdminAccount from "./AdminAccount";
+import { NEW_RECORD_SECTIONS, useAdminAlerts } from "./useAdminAlerts";
 import AdminRowActions from "./AdminRowActions";
 import AdminSectionTable from "./AdminSectionTable";
 import DashboardView from "./DashboardView";
@@ -97,6 +98,10 @@ export default function AdminPage() {
   );
   const reviewsListings = permissions.includes("listings.manage");
   const [pendingCovers, setPendingCovers] = useState(0);
+  const alerts = useAdminAlerts(permissions.length > 0, section.id);
+  /** A menu item with a number beside it. Covers keep their own number (and live signal). */
+  const hasAlert = (item: { id: string }) =>
+    (item.id === "listings" ? pendingCovers : (alerts[item.id] ?? 0)) > 0;
   /** The search the open list shows, which may differ from what is being typed. */
   const loadedSearch = useRef("");
   /** Counts loads and live refreshes, so whichever answer is older never replaces the newer list. */
@@ -400,9 +405,13 @@ export default function AdminPage() {
                   className="admin-nav-group"
                   role="group"
                   aria-labelledby={labelId}
+                  data-alert={String(items.some(hasAlert))}
                 >
                   <span className="admin-side-label" id={labelId}>
                     {group}
+                    {items.some(hasAlert) && (
+                      <i className="admin-side-dot" aria-hidden="true" />
+                    )}
                   </span>
                   {items.map((item) => (
                     <NavLink
@@ -417,11 +426,22 @@ export default function AdminPage() {
                     >
                       <item.icon size={18} aria-hidden="true" />
                       <span>{item.label}</span>
-                      {item.id === "applications" &&
-                        dashboard &&
-                        dashboard.pendingApplications > 0 && (
-                          <i>{dashboard.pendingApplications}</i>
-                        )}
+                      {item.id !== "listings" && (alerts[item.id] ?? 0) > 0 && (
+                        <>
+                          <i
+                            key={alerts[item.id]}
+                            className={
+                              NEW_RECORD_SECTIONS.has(item.id) ? "is-new" : undefined
+                            }
+                            aria-hidden="true"
+                          >
+                            {alerts[item.id]}
+                          </i>
+                          <span className="sr-only">
+                            {`, ${alerts[item.id]} ${NEW_RECORD_SECTIONS.has(item.id) ? "new" : "waiting"}`}
+                          </span>
+                        </>
+                      )}
                       {item.id === "listings" && pendingCovers > 0 && (
                         <>
                           <i className="is-review" aria-hidden="true">
@@ -471,9 +491,13 @@ export default function AdminPage() {
             className="admin-icon-button admin-menu-toggle"
             type="button"
             aria-label="Open menu"
+            data-alert={String(visibleSections.some(hasAlert))}
             onClick={() => setMobileMenu(true)}
           >
             <Menu size={20} />
+            {visibleSections.some(hasAlert) && (
+              <i className="admin-menu-dot" aria-hidden="true" />
+            )}
           </button>
           <div className="admin-breadcrumb">
             <span>AYOS Admin</span>

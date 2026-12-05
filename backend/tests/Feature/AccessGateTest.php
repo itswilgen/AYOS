@@ -27,7 +27,8 @@ class AccessGateTest extends TestCase
     ];
 
     /** Any administrator may use these, whatever their role: the check the console opens with, and their own password. */
-    private const ANY_ADMIN = ['api/admin/access-check', 'api/admin/account/password'];
+    /** Any admin. The alerts answer only the sections the admin's role may open, and "seen" checks that permission itself (AdminAlertsTest). */
+    private const ANY_ADMIN = ['api/admin/access-check', 'api/admin/account/password', 'api/admin/alerts', 'api/admin/alerts/{section}/seen'];
 
     public function test_every_api_route_needs_a_signed_in_person_unless_it_is_listed_as_public(): void
     {

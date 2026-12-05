@@ -63,7 +63,7 @@ export const providerWorkspaceService = {
   },
   updateServiceCover: (serviceId: string, layout: CoverLayout) => updated(change(`/provider/services/${serviceId}/cover`, 'PATCH', layout)),
   removeServiceCover: (serviceId: string) => updated(change(`/provider/services/${serviceId}/cover`, 'DELETE')),
-  addArea: (_id: number, _name: string, area: Pick<ProviderServiceArea, 'region' | 'province' | 'city' | 'barangay'>) => updated(change('/provider/areas', 'POST', area)),
+  addArea: (_id: number, _name: string, area: Pick<ProviderServiceArea, 'region' | 'province' | 'city' | 'barangay'> | { region: string; province: string; allCities: true }) => updated(change('/provider/areas', 'POST', area)),
   removeArea: (_id: number, _name: string, areaId: string) => updated(change(`/provider/areas/${areaId}`, 'DELETE')),
   saveProfile: (_id: number, _name: string, profile: Pick<ProviderProfile, 'displayName' | 'bio' | 'yearsExperience'>) => updated(change('/provider/profile', 'PATCH', profile)),
   setProfilePhoto: (id: number, name: string, photo: File) => { void id; void name; const form = new FormData(); form.set('photo', photo); return updated(upload('/provider/profile/photo', form)) },

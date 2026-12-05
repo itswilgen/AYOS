@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\AccountSignals;
 use App\Services\Conversations;
 use App\Services\PhotoAllowance;
 use App\Services\PlatformSettings;
@@ -10,6 +11,7 @@ use App\Services\ProviderDirectory;
 use App\Services\ProviderShops;
 use App\Services\ProviderWorkspace;
 use App\Services\PublicImageStore;
+use App\Services\ServiceAreaCoverage;
 use App\Services\ServiceEmails;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +22,7 @@ use Throwable;
 
 class CustomerServiceRequestController extends Controller
 {
-    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private ProviderDirectory $directory, private Conversations $conversations, private ServiceEmails $emails, private ProviderShops $shops, private PublicImageStore $images, private PhotoAllowance $allowance) {}
+    public function __construct(private ProviderWorkspace $workspace, private PlatformSettings $settings, private ProviderDirectory $directory, private Conversations $conversations, private ServiceEmails $emails, private ProviderShops $shops, private PublicImageStore $images, private PhotoAllowance $allowance, private ServiceAreaCoverage $coverage, private AccountSignals $signals) {}
 
     public function providers(Request $request): JsonResponse
     {
@@ -35,7 +37,7 @@ class CustomerServiceRequestController extends Controller
             ->where(fn ($where) => $where
                 ->where(fn ($home) => $home->where('s.home_service', true)->whereExists(fn ($areas) => $areas->selectRaw('1')->from('provider_service_areas as a')
                     ->whereColumn('a.provider_profile_id', 'p.id')->where('a.active', true)
-                    ->when($data['cityCode'] ?? null, fn ($area, $city) => $area->where('a.city_municipality_code', $city))))
+                    ->when($data['cityCode'] ?? null, fn ($area, $city) => $this->coverage->whereCovers($area, $city))))
                 ->orWhere(fn ($shop) => $shop->where('s.shop_visit', true)->whereNotNull('p.shop_city_code')
                     ->when($data['cityCode'] ?? null, fn ($in, $city) => $in->where('p.shop_city_code', $city))))
             ->select('p.id', 'p.display_name', 'p.bio', 'p.years_experience', 'p.photo_path', 'p.verified', 'p.access_kind')->distinct();
@@ -178,8 +180,8 @@ class CustomerServiceRequestController extends Controller
                 abort_unless($service, 422, 'This provider does not offer that service.');
                 abort_unless($mode === 'shop' ? $service->shop_visit : $service->home_service, 422,
                     $mode === 'shop' ? 'This provider does not take shop visits for that service.' : 'This provider does that service only at the shop.');
-                abort_unless($mode === 'shop' || DB::table('provider_service_areas')->where('provider_profile_id', $provider->id)->where('city_municipality_code', $location->city_municipality_code)
-                    ->where('active', true)->where(fn ($q) => $q->whereNull('barangay_code')->orWhere('barangay_code', $location->barangay_code))->exists(), 422, 'This provider does not serve your selected location.');
+                abort_unless($mode === 'shop' || $this->coverage->whereCovers(DB::table('provider_service_areas as a')->where('a.provider_profile_id', $provider->id), $location->city_municipality_code)
+                    ->where('a.active', true)->where(fn ($q) => $q->whereNull('a.barangay_code')->orWhere('a.barangay_code', $location->barangay_code))->exists(), 422, 'This provider does not serve your selected location.');
                 // A repeat booking: the customer already had a finished job with this provider. Decided here from the
                 // job history (never from the client), so the count is right however the customer got to the form.
                 $repeatOf = DB::table('service_requests as r')->join('provider_jobs as j', 'j.service_request_id', '=', 'r.id')
@@ -203,6 +205,7 @@ class CustomerServiceRequestController extends Controller
             throw $exception;
         }
         $this->emails->newRequest($requestId);
+        $this->signals->admins();
 
         return response()->json(['id' => $requestId, 'status' => 'new'], 201);
     }
@@ -259,6 +262,7 @@ class CustomerServiceRequestController extends Controller
                 'customer_id' => $request->user()->id, 'rating' => $data['rating'], 'comment' => trim($data['comment'] ?? ''),
                 'created_at' => now(), 'updated_at' => now()]);
             $this->workspace->notify($job->provider_profile_id, 'New customer review', 'A customer reviewed your completed service.', '/provider/reviews');
+            $this->signals->admins();
         });
 
         $this->emails->reviewed($jobId, (int) $data['rating']);

@@ -171,9 +171,11 @@ class AdminController extends Controller
         $services = DB::table('provider_services as s')->join('service_categories as c', 'c.id', '=', 's.service_category_id')
             ->where('s.provider_profile_id', $providerId)->orderBy('c.name')->get(['s.id', 'c.name as category', 's.description', 's.active', 's.is_visible']);
         $areas = DB::table('provider_service_areas as a')->join('regions as r', 'r.code', '=', 'a.region_code')
-            ->leftJoin('provinces as pr', 'pr.code', '=', 'a.province_code')->join('city_municipalities as c', 'c.code', '=', 'a.city_municipality_code')
+            ->leftJoin('provinces as pr', 'pr.code', '=', 'a.province_code')->leftJoin('city_municipalities as c', 'c.code', '=', 'a.city_municipality_code')
             ->leftJoin('barangays as b', 'b.code', '=', 'a.barangay_code')->where('a.provider_profile_id', $providerId)
-            ->get(['r.name as region', 'pr.name as province', 'c.name as city', 'b.name as barangay', 'a.active']);
+            ->get(['r.name as region', 'pr.name as province', 'c.name as city', 'b.name as barangay', 'a.active'])
+            // A province-wide area has no city: show "All of Negros Oriental" in its place.
+            ->map(fn (object $area): object => $area->city === null ? (object) [...(array) $area, 'city' => 'All of '.($area->province ?? $area->region)] : $area);
         $documents = DB::table('provider_verification_documents')->where('provider_profile_id', $providerId)
             ->orderByDesc('created_at')->get(['id', 'original_name', 'mime_type', 'created_at']);
         $stats = DB::table('provider_jobs')->where('provider_profile_id', $providerId)
@@ -504,6 +506,7 @@ class AdminController extends Controller
             abort_unless($this->canReportRequest($request->user()->id, $data['target_id']), 404);
         }
         $id = DB::table('content_reports')->insertGetId([...$data, 'reporter_id' => $request->user()->id, 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
+        $this->signals->admins();
 
         return response()->json(['id' => $id, 'status' => 'open'], 201);
     }

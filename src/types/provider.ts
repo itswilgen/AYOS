@@ -36,7 +36,8 @@ export type CoverReviewStatus = 'pending' | 'approved' | 'rejected'
 export interface ServiceCover extends CoverLayout { image: string; status: CoverReviewStatus; note: string | null }
 export interface ProviderService { id: string; category: string; description: string; /** Price guide in whole pesos, null when it depends on the job. */ startingPrice: number | null; active: boolean; homeService: boolean; shopVisit: boolean; cover: ServiceCover | null }
 export interface ProviderShop { region: string; province: string; city: string; barangay: string; addressLine: string; area: string }
-export interface ProviderServiceArea { id: string; region: string; province: string; city: string; barangay?: string; active: boolean }
+/** `allCities`: the area covers every city in its province (or region, where there are no provinces); `city` is then empty. */
+export interface ProviderServiceArea { id: string; region: string; province: string; city: string; barangay?: string; allCities?: boolean; active: boolean }
 export interface ProviderReview { id: string; rating: number; comment: string; service: string; date: string; customerName: string }
 export interface PortfolioItem { id: string; title: string; category: string; image: string }
 export interface ProviderProfile {

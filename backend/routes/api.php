@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AccountAddressController;
 use App\Http\Controllers\Api\AccountDataController;
 use App\Http\Controllers\Api\AccountProfileController;
 use App\Http\Controllers\Api\AccountSecurityController;
+use App\Http\Controllers\Api\AdminAlertsController;
 use App\Http\Controllers\Api\AdminController;
 use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\CustomerServiceRequestController;
@@ -153,6 +154,8 @@ Route::middleware(['auth:sanctum', 'verified', 'account.active'])->group(functio
 Route::middleware(['auth:sanctum', 'verified', 'account.active', 'admin'])->prefix('admin')->group(function (): void {
     Route::get('/access-check', fn (Request $request) => response()->json(['access' => 'allowed', 'permissions' => $request->user()->adminPermissions()]));
     Route::put('/account/password', [AccountSecurityController::class, 'updateAdminPassword'])->middleware('throttle:6,1');
+    Route::get('/alerts', [AdminAlertsController::class, 'index']);
+    Route::post('/alerts/{section}/seen', [AdminAlertsController::class, 'seen'])->middleware('throttle:60,1');
     Route::get('/dashboard', [AdminController::class, 'overview'])->middleware('admin.permission:dashboard.view');
     Route::get('/users', [AdminController::class, 'users'])->middleware('admin.permission:users.view');
     Route::get('/users/{userId}', [AdminController::class, 'userDetails'])->middleware('admin.permission:users.view');

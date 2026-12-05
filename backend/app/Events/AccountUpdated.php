@@ -13,7 +13,7 @@ class AccountUpdated implements ShouldBroadcastNow
 {
     /**
      * @param  list<int>  $userIds
-     * @param  'notifications'|'covers'  $kind  a new notification, or (admins) the covers waiting for review
+     * @param  'notifications'|'covers'|'admin'  $kind  a new notification, or (admins) the covers waiting for review, or anything else the admin menu counts
      */
     public function __construct(public readonly array $userIds, public readonly string $kind) {}
 
