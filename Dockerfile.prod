@@ -17,6 +17,6 @@ RUN test -n "$VITE_BACKEND_URL" && test -n "$VITE_RECAPTCHA_SITE_KEY" && test -n
     || { echo "Set VITE_BACKEND_URL, VITE_RECAPTCHA_SITE_KEY and VITE_REVERB_APP_KEY in .env before building." >&2; exit 1; }
 RUN npm run build
 
-FROM caddy:2.11.7-alpine
+FROM caddy:2.11.9-alpine
 COPY --from=build /app/dist /srv/app
 COPY deploy/Caddyfile /etc/caddy/Caddyfile
