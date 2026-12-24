@@ -2,7 +2,7 @@
 # The same image runs the API (php-fpm), the release step (migrations) and live chat (reverb).
 FROM composer:2 AS composer-bin
 
-FROM php:8.4.27-fpm-bookworm
+FROM php:8.6.0-fpm-bookworm
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
